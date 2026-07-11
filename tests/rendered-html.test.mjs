@@ -20,9 +20,9 @@ test("server-renders the playable game entry", async () => {
   const html = await response.text();
   assert.match(html, /<html lang="zh-Hant">/);
   assert.match(html, /<title>阿婆嘅一日 · 試玩版<\/title>/);
-  assert.match(html, /公園晨運/);
-  assert.match(html, /茶樓搶點心/);
-  assert.match(html, /data-testid="level-taichi"/);
+  assert.match(html, /截小巴三連擊/);
+  assert.match(html, /茶樓點心爭奪戰/);
+  assert.match(html, /data-testid="level-minibus"/);
   assert.match(html, /data-testid="level-dimsum"/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
 });
@@ -36,7 +36,7 @@ test("ships the generated game and social art", async () => {
   ]);
   assert.equal(gameArt, undefined);
   assert.equal(socialArt, undefined);
-  assert.match(page, /function Taichi/);
+  assert.match(page, /function Minibus/);
   assert.match(page, /function DimSum/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
