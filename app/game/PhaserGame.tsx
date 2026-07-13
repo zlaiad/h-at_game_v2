@@ -6,7 +6,10 @@ import { mountPhaserGame, type GameLevel } from "./createGame";
 export function PhaserGame({ level, onComplete, onQuit }: { level: GameLevel; onComplete: (score: number, note: string) => void; onQuit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const completeRef = useRef(onComplete);
-  completeRef.current = onComplete;
+
+  useEffect(() => {
+    completeRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     let disposed = false;

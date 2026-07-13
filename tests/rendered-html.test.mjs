@@ -19,27 +19,32 @@ test("server-renders the playable game entry", async () => {
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   const html = await response.text();
   assert.match(html, /<html lang="zh-Hant">/);
-  assert.match(html, /<title>阿婆嘅一日 · 試玩版<\/title>/);
-  assert.match(html, /截小巴三連擊/);
-  assert.match(html, /茶樓點心爭奪戰/);
-  assert.match(html, /data-testid="level-minibus"/);
-  assert.match(html, /data-testid="level-dimsum"/);
+  assert.match(html, /<title>阿婆嘅一日 · 全新手繪試玩版<\/title>/);
+  assert.match(html, /街市搶鮮/);
+  assert.match(html, /兩餸飯配對/);
+  assert.match(html, /data-testid="level-market"/);
+  assert.match(html, /data-testid="level-twodish"/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
 });
 
 test("ships the generated art and Phaser game layer", async () => {
-  const [gameArt, socialArt, page, packageJson, gameSource] = await Promise.all([
-    access(new URL("../public/game-scenes.png", import.meta.url)),
+  const [marketArt, riceArt, characterArt, socialArt, page, packageJson, gameSource] = await Promise.all([
+    access(new URL("../public/market-bg.png", import.meta.url)),
+    access(new URL("../public/twodish-bg.png", import.meta.url)),
+    access(new URL("../public/apo-stand.png", import.meta.url)),
     access(new URL("../public/og.png", import.meta.url)),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
     readFile(new URL("../app/game/createGame.ts", import.meta.url), "utf8"),
   ]);
-  assert.equal(gameArt, undefined);
+  assert.equal(marketArt, undefined);
+  assert.equal(riceArt, undefined);
+  assert.equal(characterArt, undefined);
   assert.equal(socialArt, undefined);
   assert.match(page, /<PhaserGame/);
   assert.match(packageJson, /"phaser"/);
-  assert.match(gameSource, /class MinibusScene/);
-  assert.match(gameSource, /class DimSumScene/);
+  assert.match(gameSource, /class MarketScene/);
+  assert.match(gameSource, /class TwoDishScene/);
+  assert.match(packageJson, /"phaser": "3\.90\.0"/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
