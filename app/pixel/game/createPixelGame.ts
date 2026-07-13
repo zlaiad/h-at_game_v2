@@ -22,6 +22,7 @@ const CALLS = [
 export async function mountPixelGame({ parent, level, onComplete }: MountOptions) {
   const Phaser = (await import("phaser")).default;
   const FONT = '"PingFang TC", "Microsoft JhengHei", monospace';
+  const RENDER_SCALE = window.devicePixelRatio > 1 ? 2 : 1;
 
   class CoarsePixelScene extends Phaser.Scene {
     protected score = 0;
@@ -32,6 +33,14 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     protected heartsText!: Phaser.GameObjects.Text;
     protected toastText!: Phaser.GameObjects.Text;
     private pauseLayer!: Phaser.GameObjects.Container;
+
+    protected prepareViewport() {
+      this.cameras.main.setZoom(RENDER_SCALE).centerOn(215, 380);
+    }
+
+    protected label(x: number, y: number, text: string | string[], style: Phaser.Types.GameObjects.Text.TextStyle) {
+      return this.add.text(x, y, text, { ...style, resolution: RENDER_SCALE });
+    }
 
     protected preloadAssets() {
       this.load.image("coarse-stand", "/pixel/apo-coarse-stand.png");
@@ -50,20 +59,20 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     protected hud(title: string, kicker: string) {
       this.add.rectangle(215, 37, 430, 74, 0x162328, 0.98).setDepth(90);
       this.add.rectangle(215, 73, 430, 5, 0xc9ad6f).setDepth(91);
-      this.heartsText = this.add.text(62, 18, "♥ × 3", { fontFamily: FONT, fontSize: "15px", color: "#ff705d", fontStyle: "bold", stroke: "#481d1b", strokeThickness: 3 }).setDepth(92);
-      this.add.text(159, 11, kicker, { fontFamily: FONT, fontSize: "8px", color: "#c9ad6f", fontStyle: "bold" }).setDepth(92);
-      this.add.text(159, 28, title, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setDepth(92);
-      this.scoreText = this.add.text(374, 22, "000", { fontFamily: FONT, fontSize: "19px", color: "#f2c94c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(92);
+      this.heartsText = this.label(62, 18, "♥ × 3", { fontFamily: FONT, fontSize: "15px", color: "#ff705d", fontStyle: "bold", stroke: "#481d1b", strokeThickness: 3 }).setDepth(92);
+      this.label(159, 11, kicker, { fontFamily: FONT, fontSize: "8px", color: "#c9ad6f", fontStyle: "bold" }).setDepth(92);
+      this.label(159, 28, title, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setDepth(92);
+      this.scoreText = this.label(374, 22, "000", { fontFamily: FONT, fontSize: "19px", color: "#f2c94c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(92);
       const pause = this.add.rectangle(402, 29, 33, 33, 0x38474b).setStrokeStyle(3, 0xe9d18f).setInteractive({ useHandCursor: true }).setDepth(97);
-      this.add.text(402, 29, "Ⅱ", { fontFamily: "monospace", fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5).setDepth(98);
+      this.label(402, 29, "Ⅱ", { fontFamily: "monospace", fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5).setDepth(98);
       pause.on("pointerdown", () => this.togglePause());
-      this.toastText = this.add.text(215, 722, "", { fontFamily: FONT, fontSize: "11px", color: "#fff0c7", backgroundColor: "#162328", padding: { x: 13, y: 8 }, fontStyle: "bold", align: "center", wordWrap: { width: 360 } }).setOrigin(0.5).setDepth(120);
+      this.toastText = this.label(215, 722, "", { fontFamily: FONT, fontSize: "11px", color: "#fff0c7", backgroundColor: "#162328", padding: { x: 13, y: 8 }, fontStyle: "bold", align: "center", wordWrap: { width: 360 } }).setOrigin(0.5).setDepth(120);
       this.pauseLayer = this.add.container(215, 390).setDepth(130).setVisible(false);
       const shade = this.add.rectangle(0, 0, 430, 680, 0x071013, 0.82).setInteractive();
       const shadow = this.add.rectangle(6, 7, 276, 145, 0x070c0f);
       const card = this.add.rectangle(0, 0, 276, 145, 0xf2dca5).setStrokeStyle(6, 0x162328);
-      const heading = this.add.text(0, -25, "暂停中", { fontFamily: FONT, fontSize: "25px", color: "#162328", fontStyle: "bold" }).setOrigin(0.5);
-      const hint = this.add.text(0, 20, "再按右上角继续", { fontFamily: FONT, fontSize: "10px", color: "#725b3d", fontStyle: "bold" }).setOrigin(0.5);
+      const heading = this.label(0, -25, "暂停中", { fontFamily: FONT, fontSize: "25px", color: "#162328", fontStyle: "bold" }).setOrigin(0.5);
+      const hint = this.label(0, 20, "再按右上角继续", { fontFamily: FONT, fontSize: "10px", color: "#725b3d", fontStyle: "bold" }).setOrigin(0.5);
       this.pauseLayer.add([shade, shadow, card, heading, hint]);
       this.children.bringToTop(pause);
     }
@@ -107,7 +116,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     }
 
     protected stamp(x: number, y: number, label: string, good = true) {
-      const stamp = this.add.text(x, y, label, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", backgroundColor: good ? "#348052" : "#a43c34", padding: { x: 9, y: 6 }, fontStyle: "bold", stroke: "#162328", strokeThickness: 2 }).setOrigin(0.5).setDepth(128).setScale(1.7);
+      const stamp = this.label(x, y, label, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", backgroundColor: good ? "#348052" : "#a43c34", padding: { x: 9, y: 6 }, fontStyle: "bold", stroke: "#162328", strokeThickness: 2 }).setOrigin(0.5).setDepth(128).setScale(1.7);
       this.tweens.add({ targets: stamp, scale: 1, duration: 90, ease: "Stepped", onComplete: () => this.tweens.add({ targets: stamp, y: y - 34, alpha: 0, delay: 220, duration: 240, onComplete: () => stamp.destroy() }) });
     }
   }
@@ -132,6 +141,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     constructor() { super("crossing"); }
     preload() { this.preloadAssets(); }
     create() {
+      this.prepareViewport();
       this.background("crossing-bg");
       this.hud("绿灯赶路", "按住行 · 松手站稳");
       this.drawStatus();
@@ -146,24 +156,24 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
 
     private drawStatus() {
       this.add.rectangle(215, 115, 398, 65, 0xf2dca5).setStrokeStyle(5, 0x162328).setDepth(30);
-      this.roundText = this.add.text(34, 92, "第 1 / 3 次", { fontFamily: FONT, fontSize: "10px", color: "#7d4936", fontStyle: "bold" }).setDepth(31);
-      this.add.text(34, 112, "赶喺绿灯内过到对面", { fontFamily: FONT, fontSize: "14px", color: "#162328", fontStyle: "bold" }).setDepth(31);
-      this.countdownText = this.add.text(388, 91, "17", { fontFamily: FONT, fontSize: "32px", color: "#2d9c55", fontStyle: "bold", stroke: "#162328", strokeThickness: 3 }).setOrigin(1, 0).setDepth(31);
+      this.roundText = this.label(34, 92, "第 1 / 3 次", { fontFamily: FONT, fontSize: "10px", color: "#7d4936", fontStyle: "bold" }).setDepth(31);
+      this.label(34, 112, "赶喺绿灯内过到对面", { fontFamily: FONT, fontSize: "14px", color: "#162328", fontStyle: "bold" }).setDepth(31);
+      this.countdownText = this.label(388, 91, "17", { fontFamily: FONT, fontSize: "32px", color: "#2d9c55", fontStyle: "bold", stroke: "#162328", strokeThickness: 3 }).setOrigin(1, 0).setDepth(31);
       this.add.rectangle(215, 156, 342, 15, 0x162328).setStrokeStyle(3, 0xf5e4b6).setDepth(30);
       this.progressFill = this.add.rectangle(45, 156, 0, 9, 0x55b96f).setOrigin(0, 0.5).setDepth(31);
     }
 
     private drawControl() {
       this.add.rectangle(215, 594, 354, 58, 0x101a1e).setStrokeStyle(4, 0xd9c387).setDepth(40);
-      this.add.text(50, 568, "步伐稳定", { fontFamily: FONT, fontSize: "9px", color: "#fff0c7", fontStyle: "bold" }).setDepth(42);
+      this.label(50, 568, "步伐稳定", { fontFamily: FONT, fontSize: "9px", color: "#fff0c7", fontStyle: "bold" }).setDepth(42);
       this.add.rectangle(215, 600, 294, 22, 0xa43c34).setStrokeStyle(4, 0x162328).setDepth(41);
       this.add.rectangle(188, 600, 150, 18, 0x54a767).setDepth(42);
       this.strainNeedle = this.add.rectangle(93, 600, 8, 30, 0xfff0c7).setStrokeStyle(2, 0x162328).setDepth(43);
-      this.add.text(73, 615, "稳", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
-      this.add.text(335, 615, "跌", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
+      this.label(73, 615, "稳", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
+      this.label(335, 615, "跌", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
       this.add.rectangle(220, 671, 306, 84, 0x0a1114).setDepth(40);
       this.walkButton = this.add.rectangle(215, 665, 306, 84, 0x3f9e58).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
-      this.walkLabel = this.add.text(215, 665, "按住行  ▶", { fontFamily: FONT, fontSize: "24px", color: "#fff0c7", fontStyle: "bold", stroke: "#245b36", strokeThickness: 3 }).setOrigin(0.5).setDepth(42);
+      this.walkLabel = this.label(215, 665, "按住行  ▶", { fontFamily: FONT, fontSize: "24px", color: "#fff0c7", fontStyle: "bold", stroke: "#245b36", strokeThickness: 3 }).setOrigin(0.5).setDepth(42);
       this.walkButton.on("pointerdown", () => this.setWalking(true));
       this.walkButton.on("pointerup", () => this.setWalking(false));
       this.walkButton.on("pointerout", () => this.setWalking(false));
@@ -254,6 +264,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     constructor() { super("phone"); }
     preload() { this.preloadAssets(); }
     create() {
+      this.prepareViewport();
       this.background("phone-bg");
       this.hud("来电拆招", "接家人 · 挂骗局");
       this.drawProgress();
@@ -266,8 +277,8 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
 
     private drawProgress() {
       this.add.rectangle(215, 101, 394, 43, 0xf2dca5).setStrokeStyle(5, 0x162328).setDepth(35);
-      this.progressText = this.add.text(35, 91, "来电 1 / 10", { fontFamily: FONT, fontSize: "11px", color: "#162328", fontStyle: "bold" }).setDepth(36);
-      this.timerText = this.add.text(389, 86, "5", { fontFamily: FONT, fontSize: "23px", color: "#bd4b3c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(36);
+      this.progressText = this.label(35, 91, "来电 1 / 10", { fontFamily: FONT, fontSize: "11px", color: "#162328", fontStyle: "bold" }).setDepth(36);
+      this.timerText = this.label(389, 86, "5", { fontFamily: FONT, fontSize: "23px", color: "#bd4b3c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(36);
     }
 
     private drawPhone() {
@@ -279,19 +290,19 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
       const avatar = this.add.circle(0, -84, 39, 0x6f9aa7).setStrokeStyle(5, 0x162328);
       const head = this.add.circle(0, -92, 13, 0xf0b27d);
       const shoulders = this.add.rectangle(0, -64, 45, 19, 0x397c4f);
-      this.callerText = this.add.text(0, -28, "", { fontFamily: FONT, fontSize: "20px", color: "#162328", fontStyle: "bold", align: "center", wordWrap: { width: 190 } }).setOrigin(0.5);
-      this.numberText = this.add.text(0, 4, "", { fontFamily: FONT, fontSize: "9px", color: "#5c6968", fontStyle: "bold", align: "center" }).setOrigin(0.5);
+      this.callerText = this.label(0, -28, "", { fontFamily: FONT, fontSize: "20px", color: "#162328", fontStyle: "bold", align: "center", wordWrap: { width: 190 } }).setOrigin(0.5);
+      this.numberText = this.label(0, 4, "", { fontFamily: FONT, fontSize: "9px", color: "#5c6968", fontStyle: "bold", align: "center" }).setOrigin(0.5);
       const cluePlate = this.add.rectangle(0, 65, 188, 68, 0xfff1c9).setStrokeStyle(4, 0x162328);
-      this.clueText = this.add.text(0, 65, "", { fontFamily: FONT, fontSize: "13px", color: "#8d362f", fontStyle: "bold", align: "center", wordWrap: { width: 166 } }).setOrigin(0.5);
+      this.clueText = this.label(0, 65, "", { fontFamily: FONT, fontSize: "13px", color: "#8d362f", fontStyle: "bold", align: "center", wordWrap: { width: 166 } }).setOrigin(0.5);
       this.phoneBody.add([shadow, shell, screen, speaker, avatar, head, shoulders, this.callerText, this.numberText, cluePlate, this.clueText]);
       this.popup = this.add.container(240, 330).setDepth(70).setVisible(false);
       const popShadow = this.add.rectangle(6, 7, 230, 145, 0x071013);
       const popCard = this.add.rectangle(0, 0, 230, 145, 0xffe5a6).setStrokeStyle(6, 0xa43c34);
-      this.add.text(240, 285, "", { fontFamily: FONT, fontSize: "1px" });
-      const badge = this.add.text(0, -35, "限时大奖！", { fontFamily: FONT, fontSize: "18px", color: "#a43c34", fontStyle: "bold" }).setOrigin(0.5);
-      const copy = this.add.text(0, 12, "点这里免费领取\n（广告遮住来电）", { fontFamily: FONT, fontSize: "11px", color: "#5c4935", fontStyle: "bold", align: "center" }).setOrigin(0.5);
+      this.label(240, 285, "", { fontFamily: FONT, fontSize: "1px" });
+      const badge = this.label(0, -35, "限时大奖！", { fontFamily: FONT, fontSize: "18px", color: "#a43c34", fontStyle: "bold" }).setOrigin(0.5);
+      const copy = this.label(0, 12, "点这里免费领取\n（广告遮住来电）", { fontFamily: FONT, fontSize: "11px", color: "#5c4935", fontStyle: "bold", align: "center" }).setOrigin(0.5);
       const close = this.add.rectangle(95, -57, 31, 31, 0xa43c34).setStrokeStyle(4, 0x162328).setInteractive({ useHandCursor: true });
-      const closeText = this.add.text(95, -57, "×", { fontFamily: FONT, fontSize: "20px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5);
+      const closeText = this.label(95, -57, "×", { fontFamily: FONT, fontSize: "20px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5);
       this.popup.add([popShadow, popCard, badge, copy, close, closeText]);
       close.on("pointerdown", () => this.closePopup());
     }
@@ -299,10 +310,10 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     private drawButtons() {
       this.add.rectangle(201, 624, 112, 72, 0x071013).setDepth(40);
       const reject = this.add.rectangle(197, 619, 112, 72, 0xd94d40).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
-      this.add.text(197, 619, "挂断\n骗局", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
+      this.label(197, 619, "挂断\n骗局", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
       this.add.rectangle(337, 624, 112, 72, 0x071013).setDepth(40);
       const accept = this.add.rectangle(333, 619, 112, 72, 0x3f9e58).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
-      this.add.text(333, 619, "接听\n熟人", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
+      this.label(333, 619, "接听\n熟人", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
       reject.on("pointerdown", () => this.answer(false));
       accept.on("pointerdown", () => this.answer(true));
     }
@@ -369,8 +380,8 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
 
   const config: Phaser.Types.Core.GameConfig = {
     type: Phaser.AUTO,
-    width: 430,
-    height: 760,
+    width: 430 * RENDER_SCALE,
+    height: 760 * RENDER_SCALE,
     parent,
     backgroundColor: "#10232b",
     render: { antialias: false, pixelArt: true, roundPixels: true },

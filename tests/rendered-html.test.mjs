@@ -49,6 +49,9 @@ test("ships the coarse pixel character and two replacement game scenes", async (
   assert.match(gameSource, /class PhoneScene/);
   assert.doesNotMatch(gameSource, /PixelMarketScene|PixelTwoDishScene/);
   assert.match(gameSource, /pixelArt: true/);
+  assert.match(gameSource, /RENDER_SCALE = window\.devicePixelRatio > 1 \? 2 : 1/);
+  assert.match(gameSource, /resolution: RENDER_SCALE/);
+  assert.match(gameSource, /width: 430 \* RENDER_SCALE/);
 });
 
 test("root imports only the pixel experience and Phaser 3", async () => {
