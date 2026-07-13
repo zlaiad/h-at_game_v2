@@ -27,16 +27,19 @@ test("server-renders the playable game entry", async () => {
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
 });
 
-test("ships the generated game and social art", async () => {
-  const [gameArt, socialArt, page, packageJson] = await Promise.all([
+test("ships the generated art and Phaser game layer", async () => {
+  const [gameArt, socialArt, page, packageJson, gameSource] = await Promise.all([
     access(new URL("../public/game-scenes.png", import.meta.url)),
     access(new URL("../public/og.png", import.meta.url)),
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
+    readFile(new URL("../app/game/createGame.ts", import.meta.url), "utf8"),
   ]);
   assert.equal(gameArt, undefined);
   assert.equal(socialArt, undefined);
-  assert.match(page, /function Minibus/);
-  assert.match(page, /function DimSum/);
+  assert.match(page, /<PhaserGame/);
+  assert.match(packageJson, /"phaser"/);
+  assert.match(gameSource, /class MinibusScene/);
+  assert.match(gameSource, /class DimSumScene/);
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
