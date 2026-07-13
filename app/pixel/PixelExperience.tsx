@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Link from "next/link";
 import { PixelPhaserGame } from "./game/PixelPhaserGame";
 import type { PixelLevel } from "./game/createPixelGame";
 import s from "./pixel.module.css";
@@ -16,7 +15,7 @@ function PixelApo({ pose, className = "" }: { pose: "stand" | "win"; className?:
 function Home({ choose }: { choose: (level: PixelLevel) => void }) {
   return <main className={`${s.phone} ${s.home}`}>
     <div className={s.heroScene} />
-    <div className={s.topBar}><span>♥ × 3</span><b>像素试玩版</b><Link href="/">手绘版 ↗</Link></div>
+    <div className={s.topBar}><span>♥ × 3</span><b>粗像素版</b><em>PHASER 3</em></div>
     <header className={s.brand}><small>香港生活体感游戏</small><h1>阿婆嘅一日</h1><p>同一场景，玩尽一件生活小事。</p></header>
     <PixelApo pose="stand" className={s.homeApo} />
     <section className={s.menuPanel}>
@@ -41,7 +40,6 @@ function Result({ level, score, note, replay, home }: { level: PixelLevel; score
     <section className={s.note}><small>生活观察</small><p>{note}</p></section>
     <button className={s.primary} onClick={replay}>再玩一次</button>
     <button className={s.secondary} onClick={home}>选择另一关</button>
-    <Link className={s.compare} href="/">返回手绘版比较</Link>
   </main>;
 }
 

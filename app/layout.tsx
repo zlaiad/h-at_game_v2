@@ -8,16 +8,16 @@ export async function generateMetadata(): Promise<Metadata> {
   const protocol = host.startsWith("localhost") ? "http" : "https";
   const origin = `${protocol}://${host}`;
   return {
-    title: "阿婆嘅一日 · 全新手繪試玩版",
-    description: "在街市和兩餸飯檔，跟陳太體驗香港長者生活中的小挑戰。",
+    title: "阿婆嘅一日 · 粗像素版",
+    description: "陪陈太过马路，并在客厅应对真假来电。",
     openGraph: {
       title: "阿婆嘅一日",
-      description: "街市搶鮮、兩餸飯配對：兩個真正用 Phaser 3 製作的小遊戲。",
-      images: [{ url: `${origin}/og.png`, width: 1536, height: 1024 }],
+      description: "绿灯倒数、来电判断：两个粗像素 Phaser 3 小游戏。",
+      images: [{ url: `${origin}/pixel/og.png`, width: 1536, height: 1024 }],
       locale: "zh_HK",
       type: "website",
     },
-    twitter: { card: "summary_large_image", images: [`${origin}/og.png`] },
+    twitter: { card: "summary_large_image", images: [`${origin}/pixel/og.png`] },
   };
 }
 
