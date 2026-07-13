@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-async function render() {
+async function render(pathname = "/") {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);
   workerUrl.searchParams.set("test", `${process.pid}-${Date.now()}`);
   const { default: worker } = await import(workerUrl.href);
   return worker.fetch(
-    new Request("http://localhost/", { headers: { accept: "text/html" } }),
+    new Request(`http://localhost${pathname}`, { headers: { accept: "text/html" } }),
     { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
     { waitUntil() {}, passThroughOnException() {} },
   );
@@ -25,6 +25,26 @@ test("server-renders the playable game entry", async () => {
   assert.match(html, /data-testid="level-market"/);
   assert.match(html, /data-testid="level-twodish"/);
   assert.doesNotMatch(html, /codex-preview|Your site is taking shape/);
+});
+
+test("keeps the original route and adds a separate pixel edition", async () => {
+  const response = await render("/pixel");
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<title>阿婆嘅一日 · 像素版<\/title>/);
+  assert.match(html, /像素试玩版/);
+  assert.match(html, /data-testid="pixel-level-market"/);
+  assert.match(html, /data-testid="pixel-level-twodish"/);
+  assert.match(html, /href="\/"/);
+});
+
+test("ships the independent pixel character and single-scene backgrounds", async () => {
+  const assets = ["apo-stand.png", "apo-reach.png", "apo-think.png", "apo-win.png", "market-bg.png", "twodish-bg.png", "og.png"];
+  await Promise.all(assets.map((asset) => access(new URL(`../public/pixel/${asset}`, import.meta.url))));
+  const gameSource = await readFile(new URL("../app/pixel/game/createPixelGame.ts", import.meta.url), "utf8");
+  assert.match(gameSource, /class PixelMarketScene/);
+  assert.match(gameSource, /class PixelTwoDishScene/);
+  assert.match(gameSource, /pixelArt: true/);
 });
 
 test("ships the generated art and Phaser game layer", async () => {
