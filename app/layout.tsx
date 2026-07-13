@@ -9,10 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const origin = `${protocol}://${host}`;
   return {
     title: "阿婆嘅一日 · 粗像素版",
-    description: "陪陈太过马路，并在客厅应对真假来电。",
+    description: "陪陈太晨运、饮茶、截小巴、过马路，并在客厅应对真假来电。",
     openGraph: {
       title: "阿婆嘅一日",
-      description: "绿灯倒数、来电判断：两个粗像素 Phaser 3 小游戏。",
+      description: "五个单场景粗像素 Phaser 3 生活小游戏。",
       images: [{ url: `${origin}/pixel/og.png`, width: 1536, height: 1024 }],
       locale: "zh_HK",
       type: "website",

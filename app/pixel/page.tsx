@@ -3,10 +3,10 @@ import { PixelExperience } from "./PixelExperience";
 
 export const metadata: Metadata = {
   title: "阿婆嘅一日 · 像素版",
-  description: "粗颗粒像素版本：陪陈太过马路，并在客厅应对真假来电。",
+  description: "粗颗粒像素版本：晨运、饮茶、截小巴、过马路和来电判断五个生活挑战。",
   openGraph: {
     title: "阿婆嘅一日 · 像素版",
-    description: "绿灯倒数、来电判断——两个全新的单场景像素小游戏。",
+    description: "五个单场景粗像素 Phaser 3 生活小游戏。",
     images: [{ url: "/pixel/og.png", width: 1536, height: 1024 }],
     locale: "zh_HK",
     type: "website",

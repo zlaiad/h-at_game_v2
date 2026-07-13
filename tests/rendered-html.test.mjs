@@ -22,6 +22,12 @@ test("server-renders the coarse pixel edition at the root URL", async () => {
   assert.match(html, /<title>阿婆嘅一日 · 粗像素版<\/title>/);
   assert.match(html, /绿灯赶路/);
   assert.match(html, /来电拆招/);
+  assert.match(html, /太极云手/);
+  assert.match(html, /点心手快/);
+  assert.match(html, /截小巴/);
+  assert.match(html, /data-testid="pixel-level-taichi"/);
+  assert.match(html, /data-testid="pixel-level-dimsum"/);
+  assert.match(html, /data-testid="pixel-level-minibus"/);
   assert.match(html, /data-testid="pixel-level-crossing"/);
   assert.match(html, /data-testid="pixel-level-phone"/);
   assert.doesNotMatch(html, /手绘版|手繪版|街市搶鮮|兩餸飯配對/);
@@ -41,12 +47,15 @@ test("keeps the legacy pixel URL compatible", async () => {
   assert.doesNotMatch(html, /手绘版|手繪版/);
 });
 
-test("ships the coarse pixel character and two replacement game scenes", async () => {
-  const assets = ["apo-coarse-stand.png", "apo-coarse-walk.png", "apo-coarse-phone.png", "apo-coarse-win.png", "crossing-bg.png", "phone-bg.png", "og.png"];
+test("ships the coarse pixel character and five playable game scenes", async () => {
+  const assets = ["apo-coarse-stand.png", "apo-coarse-walk.png", "apo-coarse-phone.png", "apo-coarse-win.png", "taichi-bg.png", "dimsum-bg.png", "minibus-bg.png", "crossing-bg.png", "phone-bg.png", "og.png"];
   await Promise.all(assets.map((asset) => access(new URL(`../public/pixel/${asset}`, import.meta.url))));
   const gameSource = await readFile(new URL("../app/pixel/game/createPixelGame.ts", import.meta.url), "utf8");
   assert.match(gameSource, /class CrossingScene/);
   assert.match(gameSource, /class PhoneScene/);
+  assert.match(gameSource, /class TaichiScene/);
+  assert.match(gameSource, /class DimSumScene/);
+  assert.match(gameSource, /class MinibusScene/);
   assert.doesNotMatch(gameSource, /PixelMarketScene|PixelTwoDishScene/);
   assert.match(gameSource, /pixelArt: true/);
   assert.match(gameSource, /RENDER_SCALE = window\.devicePixelRatio > 1 \? 2 : 1/);
