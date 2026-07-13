@@ -33,17 +33,20 @@ test("keeps the original route and adds a separate pixel edition", async () => {
   const html = await response.text();
   assert.match(html, /<title>阿婆嘅一日 · 像素版<\/title>/);
   assert.match(html, /像素试玩版/);
-  assert.match(html, /data-testid="pixel-level-market"/);
-  assert.match(html, /data-testid="pixel-level-twodish"/);
+  assert.match(html, /绿灯赶路/);
+  assert.match(html, /来电拆招/);
+  assert.match(html, /data-testid="pixel-level-crossing"/);
+  assert.match(html, /data-testid="pixel-level-phone"/);
   assert.match(html, /href="\/"/);
 });
 
-test("ships the independent pixel character and single-scene backgrounds", async () => {
-  const assets = ["apo-stand.png", "apo-reach.png", "apo-think.png", "apo-win.png", "market-bg.png", "twodish-bg.png", "og.png"];
+test("ships the coarse pixel character and two replacement game scenes", async () => {
+  const assets = ["apo-coarse-stand.png", "apo-coarse-walk.png", "apo-coarse-phone.png", "apo-coarse-win.png", "crossing-bg.png", "phone-bg.png", "og.png"];
   await Promise.all(assets.map((asset) => access(new URL(`../public/pixel/${asset}`, import.meta.url))));
   const gameSource = await readFile(new URL("../app/pixel/game/createPixelGame.ts", import.meta.url), "utf8");
-  assert.match(gameSource, /class PixelMarketScene/);
-  assert.match(gameSource, /class PixelTwoDishScene/);
+  assert.match(gameSource, /class CrossingScene/);
+  assert.match(gameSource, /class PhoneScene/);
+  assert.doesNotMatch(gameSource, /PixelMarketScene|PixelTwoDishScene/);
   assert.match(gameSource, /pixelArt: true/);
 });
 

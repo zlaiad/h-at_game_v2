@@ -10,7 +10,7 @@ type Screen = "home" | PixelLevel | "result";
 
 function PixelApo({ pose, className = "" }: { pose: "stand" | "win"; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img className={`${s.apo} ${className}`} src={`/pixel/apo-${pose}.png`} alt="像素陈太" />;
+  return <img className={`${s.apo} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="像素陈太" />;
 }
 
 function Home({ choose }: { choose: (level: PixelLevel) => void }) {
@@ -21,11 +21,11 @@ function Home({ choose }: { choose: (level: PixelLevel) => void }) {
     <PixelApo pose="stand" className={s.homeApo} />
     <section className={s.menuPanel}>
       <div className={s.panelLabel}>选择今日行程</div>
-      <button data-testid="pixel-level-market" className={`${s.levelButton} ${s.green}`} onClick={() => choose("market")}>
-        <i>鱼</i><span><small>街市 · 单一鱼菜档</small><strong>街市抢鲜</strong><em>看清清单，在丰富摊档里拣啱货</em></span><b>▶</b>
+      <button data-testid="pixel-level-crossing" className={`${s.levelButton} ${s.green}`} onClick={() => choose("crossing")}>
+        <i>行</i><span><small>斑马线 · 按住与松手</small><strong>绿灯赶路</strong><em>按住前进，松手站稳，赶上倒数</em></span><b>▶</b>
       </button>
-      <button data-testid="pixel-level-twodish" className={`${s.levelButton} ${s.orange}`} onClick={() => choose("twodish")}>
-        <i>餸</i><span><small>两餸饭 · 单一餐柜</small><strong>两餸饭配对</strong><em>望两秒订单，在六格餸菜中配餐</em></span><b>▶</b>
+      <button data-testid="pixel-level-phone" className={`${s.levelButton} ${s.orange}`} onClick={() => choose("phone")}>
+        <i>电</i><span><small>客厅 · 快速来电判断</small><strong>来电拆招</strong><em>接家人、挂骗局，关闭遮眼广告</em></span><b>▶</b>
       </button>
     </section>
   </main>;
@@ -34,7 +34,7 @@ function Home({ choose }: { choose: (level: PixelLevel) => void }) {
 function Result({ level, score, note, replay, home }: { level: PixelLevel; score: number; note: string; replay: () => void; home: () => void }) {
   const title = score >= 85 ? "超级醒目！" : score >= 55 ? "顺利完成！" : "慢慢来都得";
   return <main className={`${s.phone} ${s.result}`}>
-    <div className={s.resultTop}><span>任务完成</span><b>{level === "market" ? "街市抢鲜" : "两餸饭配对"}</b></div>
+    <div className={s.resultTop}><span>任务完成</span><b>{level === "crossing" ? "绿灯赶路" : "来电拆招"}</b></div>
     <h2>{title}</h2>
     <PixelApo pose="win" className={s.resultApo} />
     <div className={s.scoreBox}><b>{score}</b><span>分</span></div>
@@ -47,7 +47,7 @@ function Result({ level, score, note, replay, home }: { level: PixelLevel; score
 
 export function PixelExperience() {
   const [screen, setScreen] = useState<Screen>("home");
-  const [level, setLevel] = useState<PixelLevel>("market");
+  const [level, setLevel] = useState<PixelLevel>("crossing");
   const [score, setScore] = useState(0);
   const [note, setNote] = useState("");
   const choose = (next: PixelLevel) => { setLevel(next); setScreen(next); };
@@ -55,6 +55,6 @@ export function PixelExperience() {
     setScore(nextScore); setNote(nextNote); setScreen("result");
   }, []);
   if (screen === "home") return <Home choose={choose} />;
-  if (screen === "market" || screen === "twodish") return <PixelPhaserGame level={screen} onComplete={complete} onQuit={() => setScreen("home")} />;
+  if (screen === "crossing" || screen === "phone") return <PixelPhaserGame level={screen} onComplete={complete} onQuit={() => setScreen("home")} />;
   return <Result level={level} score={score} note={note} replay={() => setScreen(level)} home={() => setScreen("home")} />;
 }

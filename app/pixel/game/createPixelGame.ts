@@ -1,4 +1,4 @@
-export type PixelLevel = "market" | "twodish";
+export type PixelLevel = "crossing" | "phone";
 
 type MountOptions = {
   parent: HTMLElement;
@@ -6,27 +6,24 @@ type MountOptions = {
   onComplete: (score: number, note: string) => void;
 };
 
-const MARKET_SPOTS = [
-  { id: "choy", mark: "菜", name: "菜心", x: 304, y: 210, width: 98, height: 76, color: 0x5aa96f },
-  { id: "tomato", mark: "茄", name: "番茄", x: 224, y: 286, width: 82, height: 70, color: 0xd95b42 },
-  { id: "eggplant", mark: "瓜", name: "茄子", x: 363, y: 286, width: 90, height: 70, color: 0x8f5c9b },
-  { id: "fish", mark: "鱼", name: "鲜鱼", x: 205, y: 444, width: 286, height: 132, color: 0x73a9bd },
-] as const;
-
-const DISHES = [
-  { id: "pork", mark: "肉", name: "咕噜肉" },
-  { id: "egg", mark: "蛋", name: "蒸水蛋" },
-  { id: "beef", mark: "牛", name: "豆角牛肉" },
-  { id: "eggplant", mark: "茄", name: "鱼香茄子" },
-  { id: "chicken", mark: "鸡", name: "豉油鸡" },
-  { id: "choy", mark: "菜", name: "蒜蓉菜心" },
+const CALLS = [
+  { caller: "女儿阿 May", clue: "今晚返嚟食饭", safe: true, number: "家人来电" },
+  { caller: "银行保安部", clue: "立即讲出验证码", safe: false, number: "未知号码" },
+  { caller: "社区中心", clue: "通知活动改期", safe: true, number: "已储存号码" },
+  { caller: "快递客服", clue: "先付手续费取件", safe: false, number: "+852 未知号码" },
+  { caller: "陈师奶", clue: "约你下星期饮茶", safe: true, number: "通讯录联系人" },
+  { caller: "投资专家", clue: "保证稳赚不赔", safe: false, number: "网络来电" },
+  { caller: "诊所姑娘", clue: "提醒星期四复诊", safe: true, number: "已储存号码" },
+  { caller: "公安专线", clue: "转账配合调查", safe: false, number: "+86 未知号码" },
+  { caller: "孙仔阿朗", clue: "问你电脑点样用", safe: true, number: "家人来电" },
+  { caller: "奖品中心", clue: "交税先领取大奖", safe: false, number: "隐藏号码" },
 ] as const;
 
 export async function mountPixelGame({ parent, level, onComplete }: MountOptions) {
   const Phaser = (await import("phaser")).default;
   const FONT = '"PingFang TC", "Microsoft JhengHei", monospace';
 
-  class PixelScene extends Phaser.Scene {
+  class CoarsePixelScene extends Phaser.Scene {
     protected score = 0;
     protected lives = 3;
     protected paused = false;
@@ -37,37 +34,38 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     private pauseLayer!: Phaser.GameObjects.Container;
 
     protected preloadAssets() {
-      this.load.image("px-stand", "/pixel/apo-stand.png");
-      this.load.image("px-reach", "/pixel/apo-reach.png");
-      this.load.image("px-think", "/pixel/apo-think.png");
-      this.load.image("px-market", "/pixel/market-bg.png");
-      this.load.image("px-rice", "/pixel/twodish-bg.png");
+      this.load.image("coarse-stand", "/pixel/apo-coarse-stand.png");
+      this.load.image("coarse-walk", "/pixel/apo-coarse-walk.png");
+      this.load.image("coarse-phone", "/pixel/apo-coarse-phone.png");
+      this.load.image("coarse-win", "/pixel/apo-coarse-win.png");
+      this.load.image("crossing-bg", "/pixel/crossing-bg.png");
+      this.load.image("phone-bg", "/pixel/phone-bg.png");
     }
 
-    protected addBackground(key: string) {
-      return this.add.image(215, 380, key).setDisplaySize(507, 760).setDepth(-20);
+    protected background(key: string) {
+      this.add.rectangle(215, 380, 430, 760, 0x1c638c).setDepth(-30);
+      return this.add.image(215, 316, key).setDisplaySize(430, 484).setDepth(-20);
     }
 
-    protected addHud(title: string, subtitle: string) {
-      this.add.rectangle(215, 37, 430, 74, 0x172529, 0.97).setDepth(90);
-      this.add.rectangle(215, 73, 430, 5, 0xc5aa70).setDepth(91);
-      this.heartsText = this.add.text(63, 16, "♥ × 3", { fontFamily: FONT, fontSize: "15px", color: "#ff705d", fontStyle: "bold", stroke: "#491e1b", strokeThickness: 3 }).setDepth(92);
-      this.add.text(160, 12, subtitle, { fontFamily: FONT, fontSize: "9px", color: "#d8bd7d", fontStyle: "bold" }).setDepth(92);
-      this.add.text(160, 29, title, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setDepth(92);
-      this.scoreText = this.add.text(374, 22, "000", { fontFamily: FONT, fontSize: "20px", color: "#f0c95f", fontStyle: "bold" }).setOrigin(1, 0).setDepth(92);
-      const pauseShadow = this.add.rectangle(404, 31, 33, 33, 0x080d0f).setDepth(92);
-      const pause = this.add.rectangle(401, 28, 33, 33, 0x38464a).setStrokeStyle(3, 0xead392).setInteractive({ useHandCursor: true }).setDepth(93);
-      const pauseText = this.add.text(401, 28, "Ⅱ", { fontFamily: "monospace", fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5).setDepth(94);
+    protected hud(title: string, kicker: string) {
+      this.add.rectangle(215, 37, 430, 74, 0x162328, 0.98).setDepth(90);
+      this.add.rectangle(215, 73, 430, 5, 0xc9ad6f).setDepth(91);
+      this.heartsText = this.add.text(62, 18, "♥ × 3", { fontFamily: FONT, fontSize: "15px", color: "#ff705d", fontStyle: "bold", stroke: "#481d1b", strokeThickness: 3 }).setDepth(92);
+      this.add.text(159, 11, kicker, { fontFamily: FONT, fontSize: "8px", color: "#c9ad6f", fontStyle: "bold" }).setDepth(92);
+      this.add.text(159, 28, title, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setDepth(92);
+      this.scoreText = this.add.text(374, 22, "000", { fontFamily: FONT, fontSize: "19px", color: "#f2c94c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(92);
+      const pause = this.add.rectangle(402, 29, 33, 33, 0x38474b).setStrokeStyle(3, 0xe9d18f).setInteractive({ useHandCursor: true }).setDepth(97);
+      this.add.text(402, 29, "Ⅱ", { fontFamily: "monospace", fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5).setDepth(98);
       pause.on("pointerdown", () => this.togglePause());
-      this.toastText = this.add.text(215, 718, "", { fontFamily: FONT, fontSize: "11px", color: "#fff0c7", backgroundColor: "#172529", padding: { x: 12, y: 8 }, fontStyle: "bold", align: "center", wordWrap: { width: 350 } }).setOrigin(0.5).setDepth(110);
+      this.toastText = this.add.text(215, 722, "", { fontFamily: FONT, fontSize: "11px", color: "#fff0c7", backgroundColor: "#162328", padding: { x: 13, y: 8 }, fontStyle: "bold", align: "center", wordWrap: { width: 360 } }).setOrigin(0.5).setDepth(120);
       this.pauseLayer = this.add.container(215, 390).setDepth(130).setVisible(false);
-      const shade = this.add.rectangle(0, 0, 430, 680, 0x071013, 0.78).setInteractive();
-      const cardShadow = this.add.rectangle(6, 7, 270, 150, 0x080d0f);
-      const card = this.add.rectangle(0, 0, 270, 150, 0xf4dfaa).setStrokeStyle(6, 0x172529);
-      const heading = this.add.text(0, -28, "暂停中", { fontFamily: FONT, fontSize: "25px", color: "#172529", fontStyle: "bold" }).setOrigin(0.5);
-      const hint = this.add.text(0, 18, "再按右上角继续", { fontFamily: FONT, fontSize: "11px", color: "#6c573c", fontStyle: "bold" }).setOrigin(0.5);
-      this.pauseLayer.add([shade, cardShadow, card, heading, hint]);
-      this.children.bringToTop(pauseShadow); this.children.bringToTop(pause); this.children.bringToTop(pauseText);
+      const shade = this.add.rectangle(0, 0, 430, 680, 0x071013, 0.82).setInteractive();
+      const shadow = this.add.rectangle(6, 7, 276, 145, 0x070c0f);
+      const card = this.add.rectangle(0, 0, 276, 145, 0xf2dca5).setStrokeStyle(6, 0x162328);
+      const heading = this.add.text(0, -25, "暂停中", { fontFamily: FONT, fontSize: "25px", color: "#162328", fontStyle: "bold" }).setOrigin(0.5);
+      const hint = this.add.text(0, 20, "再按右上角继续", { fontFamily: FONT, fontSize: "10px", color: "#725b3d", fontStyle: "bold" }).setOrigin(0.5);
+      this.pauseLayer.add([shade, shadow, card, heading, hint]);
+      this.children.bringToTop(pause);
     }
 
     private togglePause() {
@@ -81,263 +79,291 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     protected addScore(points: number) {
       this.score = Math.max(0, this.score + points);
       this.scoreText.setText(String(this.score).padStart(3, "0"));
-      this.tweens.add({ targets: this.scoreText, scale: 1.3, duration: 80, yoyo: true, ease: "Stepped" });
+      this.tweens.add({ targets: this.scoreText, scale: 1.28, duration: 80, yoyo: true, ease: "Stepped" });
     }
 
     protected loseLife() {
       this.lives = Math.max(0, this.lives - 1);
       this.heartsText.setText(`♥ × ${this.lives}`);
-      this.cameras.main.shake(150, 0.014);
+      this.cameras.main.shake(160, 0.016);
       return this.lives;
     }
 
     protected toast(message: string, good = true) {
-      this.toastText.setText(message).setBackgroundColor(good ? "#172529" : "#8e352f");
+      this.toastText.setText(message).setBackgroundColor(good ? "#162328" : "#92372f");
       this.tweens.killTweensOf(this.toastText);
-      this.toastText.setScale(0.9).setAlpha(0.3);
+      this.toastText.setScale(0.88).setAlpha(0.25);
       this.tweens.add({ targets: this.toastText, scale: 1, alpha: 1, duration: 100, ease: "Stepped" });
     }
 
-    protected pixelBurst(x: number, y: number, color = 0xf0c95f) {
-      const colors = [color, 0xfff0c7, 0xd95b42, 0x5aa96f];
-      for (let index = 0; index < 14; index += 1) {
-        const block = this.add.rectangle(x, y, 7, 7, colors[index % colors.length]).setDepth(120);
-        const angle = (Math.PI * 2 * index) / 14;
-        const distance = Phaser.Math.Between(34, 74);
-        this.tweens.add({ targets: block, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance, alpha: 0, duration: 360, ease: "Stepped", onComplete: () => block.destroy() });
+    protected burst(x: number, y: number, color = 0xf2c94c) {
+      const colors = [color, 0xfff0c7, 0xe45c43, 0x61a86b];
+      for (let index = 0; index < 12; index += 1) {
+        const block = this.add.rectangle(x, y, 8, 8, colors[index % colors.length]).setDepth(125);
+        const angle = (Math.PI * 2 * index) / 12;
+        const distance = Phaser.Math.Between(35, 76);
+        this.tweens.add({ targets: block, x: x + Math.cos(angle) * distance, y: y + Math.sin(angle) * distance, alpha: 0, duration: 330, ease: "Stepped", onComplete: () => block.destroy() });
       }
     }
 
     protected stamp(x: number, y: number, label: string, good = true) {
-      const stamp = this.add.text(x, y, label, { fontFamily: FONT, fontSize: "16px", color: "#fff0c7", backgroundColor: good ? "#397c4f" : "#a43b35", padding: { x: 8, y: 5 }, fontStyle: "bold", stroke: "#172529", strokeThickness: 2 }).setOrigin(0.5).setDepth(125).setScale(1.7);
-      this.tweens.add({ targets: stamp, scale: 1, duration: 110, ease: "Stepped", onComplete: () => this.tweens.add({ targets: stamp, y: y - 34, alpha: 0, delay: 220, duration: 260, onComplete: () => stamp.destroy() }) });
+      const stamp = this.add.text(x, y, label, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", backgroundColor: good ? "#348052" : "#a43c34", padding: { x: 9, y: 6 }, fontStyle: "bold", stroke: "#162328", strokeThickness: 2 }).setOrigin(0.5).setDepth(128).setScale(1.7);
+      this.tweens.add({ targets: stamp, scale: 1, duration: 90, ease: "Stepped", onComplete: () => this.tweens.add({ targets: stamp, y: y - 34, alpha: 0, delay: 220, duration: 240, onComplete: () => stamp.destroy() }) });
     }
   }
 
-  class PixelMarketScene extends PixelScene {
-    private targetIndex = 0;
-    private collected = 0;
+  class CrossingScene extends CoarsePixelScene {
+    private round = 0;
+    private countdown = 17;
+    private progress = 0;
+    private strain = 28;
+    private holding = false;
     private combo = 0;
-    private seconds = 35;
-    private targetText!: Phaser.GameObjects.Text;
-    private progressText!: Phaser.GameObjects.Text;
-    private timeText!: Phaser.GameObjects.Text;
-    private tremorBars: Phaser.GameObjects.Rectangle[] = [];
-    private spotFrames: Phaser.GameObjects.Rectangle[] = [];
-    private order = [0, 3, 1, 2, 3, 0, 2, 1];
-
-    constructor() { super("pixel-market"); }
-    preload() { this.preloadAssets(); }
-    create() {
-      this.addBackground("px-market");
-      this.add.rectangle(215, 430, 430, 660, 0x071013, 0.08).setDepth(-10);
-      this.addHud("街市抢鲜", "同一鱼菜档 · 找物连击");
-      this.drawMissionCard();
-      this.drawHotspots();
-      this.add.image(371, 620, "px-reach").setDisplaySize(145, 250).setDepth(48);
-      this.toast("看清上方清单，在同一个摊档里点中食材");
-      this.time.addEvent({ delay: 1000, loop: true, callback: () => this.tick() });
-      this.time.addEvent({ delay: 4000, loop: true, callback: () => this.raiseTremor() });
-    }
-
-    private current() { return MARKET_SPOTS[this.order[this.targetIndex]]; }
-
-    private drawMissionCard() {
-      this.add.rectangle(217, 127, 382, 86, 0x0a1114, 0.8).setDepth(35);
-      this.add.rectangle(213, 123, 382, 86, 0xf2dda7, 0.97).setStrokeStyle(5, 0x172529).setDepth(36);
-      this.add.text(37, 91, "• 今日清单", { fontFamily: FONT, fontSize: "10px", color: "#8e352f", fontStyle: "bold" }).setDepth(37);
-      this.targetText = this.add.text(42, 112, "", { fontFamily: FONT, fontSize: "24px", color: "#172529", fontStyle: "bold" }).setDepth(37);
-      this.progressText = this.add.text(42, 149, "入袋 0 / 8", { fontFamily: FONT, fontSize: "10px", color: "#5e573f", fontStyle: "bold" }).setDepth(37);
-      this.timeText = this.add.text(386, 105, "35", { fontFamily: FONT, fontSize: "29px", color: "#bf4f3d", fontStyle: "bold" }).setOrigin(1, 0).setDepth(37);
-      this.add.text(386, 143, "秒", { fontFamily: FONT, fontSize: "9px", color: "#172529", fontStyle: "bold" }).setOrigin(1, 0).setDepth(37);
-      this.add.text(248, 151, "手震", { fontFamily: FONT, fontSize: "8px", color: "#172529", fontStyle: "bold" }).setDepth(37);
-      for (let i = 0; i < 5; i += 1) this.tremorBars.push(this.add.rectangle(291 + i * 14, 158, 10, 12, i === 0 ? 0xefbe44 : 0x696b60).setStrokeStyle(2, 0x172529).setDepth(37));
-      this.updateTarget();
-    }
-
-    private drawHotspots() {
-      MARKET_SPOTS.forEach((spot, index) => {
-        const frame = this.add.rectangle(spot.x, spot.y, spot.width, spot.height, spot.color, 0.06).setStrokeStyle(3, 0xffedb5, 0.72).setDepth(20).setInteractive({ useHandCursor: true });
-        const shadow = this.add.rectangle(spot.x + 3, spot.y + spot.height / 2 - 7, 61, 25, 0x0b1114, 0.95).setDepth(21);
-        const tag = this.add.rectangle(spot.x, spot.y + spot.height / 2 - 10, 61, 25, spot.color, 0.96).setStrokeStyle(3, 0x172529).setDepth(22);
-        const label = this.add.text(spot.x, spot.y + spot.height / 2 - 10, `${spot.mark} ${spot.name}`, { fontFamily: FONT, fontSize: "9px", color: "#fff1c9", fontStyle: "bold" }).setOrigin(0.5).setDepth(23);
-        frame.on("pointerdown", () => this.choose(index, frame));
-        this.spotFrames.push(frame);
-        if (index !== 3) this.tweens.add({ targets: [frame, shadow, tag, label], y: `+=${index % 2 ? 2 : -2}`, duration: 920 + index * 70, yoyo: true, repeat: -1, ease: "Stepped" });
-      });
-    }
-
-    private updateTarget() {
-      const target = this.current();
-      this.targetText.setText(`${target.mark}  ${target.name}`);
-      this.targetText.setColor(`#${target.color.toString(16).padStart(6, "0")}`);
-    }
-
-    private choose(index: number, frame: Phaser.GameObjects.Rectangle) {
-      if (this.paused || this.finished) return;
-      const target = this.current();
-      if (MARKET_SPOTS[index].id === target.id) {
-        this.combo += 1; this.collected += 1;
-        this.addScore(85 + this.combo * 18);
-        this.pixelBurst(frame.x, frame.y, target.color);
-        this.stamp(frame.x, frame.y, this.combo > 1 ? `连击 ×${this.combo}` : "拣啱！");
-        this.toast(`${target.name} 入袋，继续看清下一样`);
-        this.progressText.setText(`入袋 ${this.collected} / 8`);
-        this.targetIndex += 1;
-        if (this.collected >= 8) this.finish(true); else this.updateTarget();
-      } else {
-        this.combo = 0; this.addScore(-35); this.stamp(frame.x, frame.y, "唔系呢样", false);
-        this.toast(`清单写住 ${target.name}，再找找看`, false);
-        if (this.loseLife() <= 0) this.finish(false);
-      }
-    }
-
-    private raiseTremor() {
-      if (this.paused || this.finished) return;
-      const active = Math.min(5, 1 + Math.floor((35 - this.seconds) / 7));
-      this.tremorBars.forEach((bar, index) => bar.setFillStyle(index < active ? 0xefbe44 : 0x696b60));
-      if (active > 2) this.spotFrames.forEach((frame) => this.tweens.add({ targets: frame, x: frame.x + Phaser.Math.Between(-2, 2), duration: 80, yoyo: true, repeat: 2, ease: "Stepped" }));
-    }
-
-    private tick() {
-      if (this.paused || this.finished) return;
-      this.seconds -= 1; this.timeText.setText(String(this.seconds));
-      if (this.seconds <= 8) this.timeText.setColor("#9b312d");
-      if (this.seconds <= 0) this.finish(false);
-    }
-
-    private finish(success: boolean) {
-      if (this.finished) return;
-      this.finished = true; this.time.removeAllEvents();
-      const score = Math.min(100, Math.round(this.score / 10));
-      this.time.delayedCall(420, () => onComplete(score, success ? "同一个摊档里，货品、价牌和人声同时抢注意力。视力下降或手震，会让简单买餸变成持续的辨认压力。" : "没完成不代表不懂买餸；当视线、手部稳定和时间压力叠在一起，熟悉的街市也会变难。"));
-    }
-  }
-
-  class PixelTwoDishScene extends PixelScene {
-    private rounds = 0;
-    private combo = 0;
-    private seconds = 45;
-    private order: number[] = [];
-    private selected: number[] = [];
-    private accepting = false;
-    private peekUsed = false;
-    private orderText!: Phaser.GameObjects.Text;
+    private walker!: Phaser.GameObjects.Image;
+    private countdownText!: Phaser.GameObjects.Text;
     private roundText!: Phaser.GameObjects.Text;
-    private timeText!: Phaser.GameObjects.Text;
-    private peekButton!: Phaser.GameObjects.Container;
-    private frames: Phaser.GameObjects.Rectangle[] = [];
+    private progressFill!: Phaser.GameObjects.Rectangle;
+    private strainNeedle!: Phaser.GameObjects.Rectangle;
+    private walkButton!: Phaser.GameObjects.Rectangle;
+    private walkLabel!: Phaser.GameObjects.Text;
+    private durations = [17, 15, 13];
+    private transitioning = false;
 
-    constructor() { super("pixel-twodish"); }
+    constructor() { super("crossing"); }
     preload() { this.preloadAssets(); }
     create() {
-      this.addBackground("px-rice");
-      this.addHud("两餸饭配对", "同一餐柜 · 两秒记忆");
-      this.drawOrderCard();
-      this.drawTrays();
-      this.drawPeek();
-      this.add.image(62, 630, "px-think").setDisplaySize(120, 230).setDepth(50);
+      this.background("crossing-bg");
+      this.hud("绿灯赶路", "按住行 · 松手站稳");
+      this.drawStatus();
+      this.walker = this.add.image(38, 470, "coarse-walk").setDisplaySize(105, 170).setDepth(35);
+      this.drawControl();
+      this.startRound();
+      this.time.addEvent({ delay: 100, loop: true, callback: () => this.step() });
       this.time.addEvent({ delay: 1000, loop: true, callback: () => this.tick() });
-      this.nextRound();
+      this.input.keyboard?.on("keydown-SPACE", () => this.setWalking(true));
+      this.input.keyboard?.on("keyup-SPACE", () => this.setWalking(false));
     }
 
-    private drawOrderCard() {
-      this.add.rectangle(216, 126, 382, 91, 0x071013, 0.8).setDepth(40);
-      this.add.rectangle(212, 122, 382, 91, 0xf3dda5).setStrokeStyle(5, 0x172529).setDepth(41);
-      this.add.text(36, 88, "• 外卖单 · 望两秒", { fontFamily: FONT, fontSize: "10px", color: "#8e352f", fontStyle: "bold" }).setDepth(42);
-      this.orderText = this.add.text(212, 125, "", { fontFamily: FONT, fontSize: "16px", color: "#172529", fontStyle: "bold", align: "center", wordWrap: { width: 330 } }).setOrigin(0.5).setDepth(42);
-      this.roundText = this.add.text(385, 88, "1 / 4", { fontFamily: FONT, fontSize: "9px", color: "#fff1c9", backgroundColor: "#b84e3c", padding: { x: 5, y: 3 }, fontStyle: "bold" }).setOrigin(1, 0).setDepth(42);
-      this.timeText = this.add.text(37, 152, "45 秒", { fontFamily: FONT, fontSize: "9px", color: "#6a5b42", fontStyle: "bold" }).setDepth(42);
+    private drawStatus() {
+      this.add.rectangle(215, 115, 398, 65, 0xf2dca5).setStrokeStyle(5, 0x162328).setDepth(30);
+      this.roundText = this.add.text(34, 92, "第 1 / 3 次", { fontFamily: FONT, fontSize: "10px", color: "#7d4936", fontStyle: "bold" }).setDepth(31);
+      this.add.text(34, 112, "赶喺绿灯内过到对面", { fontFamily: FONT, fontSize: "14px", color: "#162328", fontStyle: "bold" }).setDepth(31);
+      this.countdownText = this.add.text(388, 91, "17", { fontFamily: FONT, fontSize: "32px", color: "#2d9c55", fontStyle: "bold", stroke: "#162328", strokeThickness: 3 }).setOrigin(1, 0).setDepth(31);
+      this.add.rectangle(215, 156, 342, 15, 0x162328).setStrokeStyle(3, 0xf5e4b6).setDepth(30);
+      this.progressFill = this.add.rectangle(45, 156, 0, 9, 0x55b96f).setOrigin(0, 0.5).setDepth(31);
     }
 
-    private drawTrays() {
-      const positions = [[70, 335], [215, 335], [360, 335], [70, 430], [215, 430], [360, 430]];
-      DISHES.forEach((dish, index) => {
-        const [x, y] = positions[index];
-        const frame = this.add.rectangle(x, y, 126, 78, 0xf7e8bd, 0.04).setStrokeStyle(4, 0xffedb5, 0.92).setDepth(20).setInteractive({ useHandCursor: true });
-        const mark = this.add.text(x - 46, y - 28, dish.mark, { fontFamily: FONT, fontSize: "11px", color: "#fff1c9", backgroundColor: "#1f3b42", padding: { x: 5, y: 3 }, fontStyle: "bold" }).setOrigin(0.5).setDepth(22);
-        const label = this.add.text(x, y + 48, dish.name, { fontFamily: FONT, fontSize: "9px", color: "#172529", backgroundColor: "#f7e8bd", padding: { x: 5, y: 3 }, fontStyle: "bold" }).setOrigin(0.5).setDepth(22);
-        frame.on("pointerdown", () => this.select(index, frame));
-        this.frames.push(frame);
-        this.tweens.add({ targets: [mark, label], y: `+=${index % 2 ? 1 : -1}`, duration: 900 + index * 60, yoyo: true, repeat: -1, ease: "Stepped" });
-      });
+    private drawControl() {
+      this.add.rectangle(215, 594, 354, 58, 0x101a1e).setStrokeStyle(4, 0xd9c387).setDepth(40);
+      this.add.text(50, 568, "步伐稳定", { fontFamily: FONT, fontSize: "9px", color: "#fff0c7", fontStyle: "bold" }).setDepth(42);
+      this.add.rectangle(215, 600, 294, 22, 0xa43c34).setStrokeStyle(4, 0x162328).setDepth(41);
+      this.add.rectangle(188, 600, 150, 18, 0x54a767).setDepth(42);
+      this.strainNeedle = this.add.rectangle(93, 600, 8, 30, 0xfff0c7).setStrokeStyle(2, 0x162328).setDepth(43);
+      this.add.text(73, 615, "稳", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
+      this.add.text(335, 615, "跌", { fontFamily: FONT, fontSize: "8px", color: "#fff0c7", fontStyle: "bold" }).setDepth(43);
+      this.add.rectangle(220, 671, 306, 84, 0x0a1114).setDepth(40);
+      this.walkButton = this.add.rectangle(215, 665, 306, 84, 0x3f9e58).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
+      this.walkLabel = this.add.text(215, 665, "按住行  ▶", { fontFamily: FONT, fontSize: "24px", color: "#fff0c7", fontStyle: "bold", stroke: "#245b36", strokeThickness: 3 }).setOrigin(0.5).setDepth(42);
+      this.walkButton.on("pointerdown", () => this.setWalking(true));
+      this.walkButton.on("pointerup", () => this.setWalking(false));
+      this.walkButton.on("pointerout", () => this.setWalking(false));
     }
 
-    private drawPeek() {
-      this.peekButton = this.add.container(316, 557).setDepth(60);
-      const shadow = this.add.rectangle(4, 5, 166, 48, 0x0a1114);
-      const button = this.add.rectangle(0, 0, 166, 48, 0xefc450).setStrokeStyle(4, 0x172529).setInteractive({ useHandCursor: true });
-      const label = this.add.text(0, 0, "再望一眼  −60", { fontFamily: FONT, fontSize: "11px", color: "#172529", fontStyle: "bold" }).setOrigin(0.5);
-      this.peekButton.add([shadow, button, label]);
-      button.on("pointerdown", () => this.peek());
+    private setWalking(value: boolean) {
+      if (this.paused || this.finished || this.transitioning) return;
+      this.holding = value;
+      this.walkButton.setFillStyle(value ? 0x2d7d45 : 0x3f9e58);
+      this.walkLabel.setText(value ? "行紧！松手站稳" : "按住行  ▶");
+      this.walker.setTexture(value ? "coarse-walk" : "coarse-stand");
     }
 
-    private makeOrder() {
-      const first = Phaser.Math.Between(0, DISHES.length - 1);
-      let second = Phaser.Math.Between(0, DISHES.length - 1);
-      while (second === first) second = Phaser.Math.Between(0, DISHES.length - 1);
-      return [first, second];
+    private startRound() {
+      this.progress = 0; this.strain = 28; this.holding = false; this.transitioning = false;
+      this.countdown = this.durations[this.round];
+      this.roundText.setText(`第 ${this.round + 1} / 3 次`);
+      this.countdownText.setText(String(this.countdown)).setColor("#2d9c55");
+      this.walker?.setPosition(38, 470).setTexture("coarse-stand");
+      this.progressFill?.setDisplaySize(0, 9);
+      this.toast(this.round === 0 ? "按住绿色按钮前进；步伐太晃就松手休息" : "绿灯时间短咗，留意稳定条！");
     }
 
-    private nextRound() {
+    private step() {
+      if (this.paused || this.finished || this.transitioning) return;
+      if (this.holding) {
+        this.progress = Math.min(100, this.progress + 1.25);
+        this.strain = Math.min(100, this.strain + 2.25);
+        if (this.strain >= 22 && this.strain <= 78) this.addScore(1);
+      } else this.strain = Math.max(8, this.strain - 3.5);
+      this.progressFill.setDisplaySize(3.42 * this.progress, 9);
+      this.strainNeedle.x = 68 + this.strain * 2.94;
+      this.walker.x = 35 + this.progress * 3.48;
+      this.walker.y = 470 + (this.holding ? (Math.floor(this.progress / 3) % 2) * 3 : 0);
+      if (this.strain >= 98) this.stumble();
+      if (this.progress >= 100) this.crossed();
+    }
+
+    private stumble() {
+      this.holding = false; this.strain = 48; this.progress = Math.max(0, this.progress - 11); this.combo = 0;
+      this.setWalking(false); this.stamp(this.walker.x, 405, "企唔稳！", false); this.toast("行得太急，松手让步伐回到绿色", false);
+      if (this.loseLife() <= 0) this.finish(false);
+    }
+
+    private crossed() {
       if (this.finished) return;
-      this.order = this.makeOrder(); this.selected = []; this.accepting = false; this.peekUsed = false;
-      this.roundText.setText(`${this.rounds + 1} / 4`); this.peekButton.setAlpha(1);
-      this.frames.forEach((frame) => frame.setStrokeStyle(4, 0xffedb5, 0.92).setFillStyle(0xf7e8bd, 0.04));
-      this.showOrder(false);
-    }
-
-    private showOrder(peek: boolean) {
-      const [a, b] = this.order.map((index) => DISHES[index]);
-      this.orderText.setText(`${a.mark} ${a.name}  ＋  ${b.mark} ${b.name}`);
-      this.toast(peek ? "再望一次，记实两样餸" : "订单两秒后会盖住，记低两样餸");
-      this.time.delayedCall(peek ? 1200 : 2000, () => this.hideOrder());
-    }
-
-    private hideOrder() {
-      if (this.finished) return;
-      this.orderText.setText("订单盖住咗！\n在同一餐柜拣两餸");
-      this.accepting = true; this.toast("点两格餸菜，次序不重要");
-    }
-
-    private peek() {
-      if (this.paused || !this.accepting || this.peekUsed || this.selected.length) return;
-      this.peekUsed = true; this.accepting = false; this.addScore(-60); this.peekButton.setAlpha(0.35); this.showOrder(true);
-    }
-
-    private select(index: number, frame: Phaser.GameObjects.Rectangle) {
-      if (this.paused || !this.accepting || this.finished || this.selected.includes(index)) return;
-      this.selected.push(index); frame.setStrokeStyle(6, 0xf0c95f, 1).setFillStyle(0xf0c95f, 0.2);
-      this.pixelBurst(frame.x, frame.y); this.stamp(frame.x, frame.y, String(this.selected.length));
-      if (this.selected.length === 2) this.time.delayedCall(170, () => this.check());
-    }
-
-    private check() {
-      this.accepting = false;
-      const correct = this.order.every((index) => this.selected.includes(index));
-      if (correct) {
-        this.combo += 1; this.rounds += 1; this.addScore(205 + this.combo * 32);
-        this.pixelBurst(215, 250, 0xd95b42); this.stamp(215, 250, this.combo > 1 ? `记忆连击 ×${this.combo}` : "配啱晒！");
-        if (this.rounds >= 4) this.finish(true); else this.time.delayedCall(650, () => this.nextRound());
-      } else {
-        this.combo = 0; this.addScore(-45); this.stamp(215, 250, "搭错餸", false); this.toast("不是这两格，订单会再出现", false);
-        if (this.loseLife() <= 0) this.finish(false); else this.time.delayedCall(600, () => {
-          this.selected = []; this.frames.forEach((entry) => entry.setStrokeStyle(4, 0xffedb5, 0.92).setFillStyle(0xf7e8bd, 0.04)); this.showOrder(true);
-        });
-      }
+      this.holding = false; this.transitioning = true; this.combo += 1; this.addScore(230 + this.countdown * 10 + this.combo * 25);
+      this.burst(370, 445, 0x55b96f); this.stamp(330, 395, this.countdown >= 3 ? "赶得切！" : "最后一秒！");
+      this.round += 1;
+      if (this.round >= 3) this.finish(true); else this.time.delayedCall(700, () => this.startRound());
     }
 
     private tick() {
-      if (this.paused || this.finished) return;
-      this.seconds -= 1; this.timeText.setText(`${this.seconds} 秒`);
-      if (this.seconds <= 0) this.finish(false);
+      if (this.paused || this.finished || this.transitioning) return;
+      this.countdown -= 1; this.countdownText.setText(String(Math.max(0, this.countdown)));
+      if (this.countdown <= 5) this.countdownText.setColor("#df5441");
+      if (this.countdown <= 0 && this.progress < 100) {
+        this.holding = false; this.transitioning = true; this.stamp(215, 390, "转红灯！", false); this.toast("绿灯完咗，陈太仲未过到对面", false);
+        if (this.loseLife() <= 0) this.finish(false); else {
+          this.round += 1;
+          if (this.round >= 3) this.finish(false); else this.time.delayedCall(650, () => this.startRound());
+        }
+      }
     }
 
     private finish(success: boolean) {
       if (this.finished) return;
-      this.finished = true; this.accepting = false; this.time.removeAllEvents();
-      const score = Math.min(100, Math.round(this.score / 10));
-      this.time.delayedCall(450, () => onComplete(score, success ? "餐柜没有改变，但六格餸菜相似、订单停留时间短。短期记忆退化后，熟悉的选择也需要更多时间。" : "在嘈杂餐厅里记住两样餸并不总是容易。多给几秒和少一点催促，就能让选择从容很多。"));
+      this.finished = true; this.holding = false; this.time.removeAllEvents();
+      const normalized = Math.min(100, Math.round(this.score / 12));
+      this.time.delayedCall(430, () => onComplete(normalized, success ? "绿灯倒数不会因为步伐慢而暂停。对需要站稳、休息或推购物车的长者，短短一条斑马线也是速度与安全的拉扯。" : "赶不上绿灯不等于不守规则。倒数太短、路面压力和身体稳定性叠在一起，会让过马路变成冒险。"));
+    }
+  }
+
+  class PhoneScene extends CoarsePixelScene {
+    private callIndex = 0;
+    private callSeconds = 5;
+    private combo = 0;
+    private callerText!: Phaser.GameObjects.Text;
+    private clueText!: Phaser.GameObjects.Text;
+    private numberText!: Phaser.GameObjects.Text;
+    private timerText!: Phaser.GameObjects.Text;
+    private progressText!: Phaser.GameObjects.Text;
+    private phoneBody!: Phaser.GameObjects.Container;
+    private popup!: Phaser.GameObjects.Container;
+    private blocked = false;
+    private transitioning = false;
+
+    constructor() { super("phone"); }
+    preload() { this.preloadAssets(); }
+    create() {
+      this.background("phone-bg");
+      this.hud("来电拆招", "接家人 · 挂骗局");
+      this.drawProgress();
+      this.drawPhone();
+      this.drawButtons();
+      this.add.image(62, 622, "coarse-phone").setDisplaySize(112, 225).setDepth(45);
+      this.time.addEvent({ delay: 1000, loop: true, callback: () => this.tick() });
+      this.nextCall();
+    }
+
+    private drawProgress() {
+      this.add.rectangle(215, 101, 394, 43, 0xf2dca5).setStrokeStyle(5, 0x162328).setDepth(35);
+      this.progressText = this.add.text(35, 91, "来电 1 / 10", { fontFamily: FONT, fontSize: "11px", color: "#162328", fontStyle: "bold" }).setDepth(36);
+      this.timerText = this.add.text(389, 86, "5", { fontFamily: FONT, fontSize: "23px", color: "#bd4b3c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(36);
+    }
+
+    private drawPhone() {
+      this.phoneBody = this.add.container(235, 326).setDepth(40);
+      const shadow = this.add.rectangle(8, 9, 252, 350, 0x071013);
+      const shell = this.add.rectangle(0, 0, 252, 350, 0x263238).setStrokeStyle(7, 0x11191c);
+      const screen = this.add.rectangle(0, -7, 218, 292, 0xdce9e5).setStrokeStyle(5, 0x10181b);
+      const speaker = this.add.rectangle(0, -164, 52, 7, 0x10181b);
+      const avatar = this.add.circle(0, -84, 39, 0x6f9aa7).setStrokeStyle(5, 0x162328);
+      const head = this.add.circle(0, -92, 13, 0xf0b27d);
+      const shoulders = this.add.rectangle(0, -64, 45, 19, 0x397c4f);
+      this.callerText = this.add.text(0, -28, "", { fontFamily: FONT, fontSize: "20px", color: "#162328", fontStyle: "bold", align: "center", wordWrap: { width: 190 } }).setOrigin(0.5);
+      this.numberText = this.add.text(0, 4, "", { fontFamily: FONT, fontSize: "9px", color: "#5c6968", fontStyle: "bold", align: "center" }).setOrigin(0.5);
+      const cluePlate = this.add.rectangle(0, 65, 188, 68, 0xfff1c9).setStrokeStyle(4, 0x162328);
+      this.clueText = this.add.text(0, 65, "", { fontFamily: FONT, fontSize: "13px", color: "#8d362f", fontStyle: "bold", align: "center", wordWrap: { width: 166 } }).setOrigin(0.5);
+      this.phoneBody.add([shadow, shell, screen, speaker, avatar, head, shoulders, this.callerText, this.numberText, cluePlate, this.clueText]);
+      this.popup = this.add.container(240, 330).setDepth(70).setVisible(false);
+      const popShadow = this.add.rectangle(6, 7, 230, 145, 0x071013);
+      const popCard = this.add.rectangle(0, 0, 230, 145, 0xffe5a6).setStrokeStyle(6, 0xa43c34);
+      this.add.text(240, 285, "", { fontFamily: FONT, fontSize: "1px" });
+      const badge = this.add.text(0, -35, "限时大奖！", { fontFamily: FONT, fontSize: "18px", color: "#a43c34", fontStyle: "bold" }).setOrigin(0.5);
+      const copy = this.add.text(0, 12, "点这里免费领取\n（广告遮住来电）", { fontFamily: FONT, fontSize: "11px", color: "#5c4935", fontStyle: "bold", align: "center" }).setOrigin(0.5);
+      const close = this.add.rectangle(95, -57, 31, 31, 0xa43c34).setStrokeStyle(4, 0x162328).setInteractive({ useHandCursor: true });
+      const closeText = this.add.text(95, -57, "×", { fontFamily: FONT, fontSize: "20px", color: "#fff0c7", fontStyle: "bold" }).setOrigin(0.5);
+      this.popup.add([popShadow, popCard, badge, copy, close, closeText]);
+      close.on("pointerdown", () => this.closePopup());
+    }
+
+    private drawButtons() {
+      this.add.rectangle(201, 624, 112, 72, 0x071013).setDepth(40);
+      const reject = this.add.rectangle(197, 619, 112, 72, 0xd94d40).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
+      this.add.text(197, 619, "挂断\n骗局", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
+      this.add.rectangle(337, 624, 112, 72, 0x071013).setDepth(40);
+      const accept = this.add.rectangle(333, 619, 112, 72, 0x3f9e58).setStrokeStyle(6, 0x162328).setInteractive({ useHandCursor: true }).setDepth(41);
+      this.add.text(333, 619, "接听\n熟人", { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold", align: "center" }).setOrigin(0.5).setDepth(42);
+      reject.on("pointerdown", () => this.answer(false));
+      accept.on("pointerdown", () => this.answer(true));
+    }
+
+    private current() { return CALLS[this.callIndex]; }
+
+    private nextCall() {
+      if (this.finished) return;
+      const call = this.current();
+      this.callSeconds = 5; this.blocked = false; this.transitioning = false;
+      this.progressText.setText(`来电 ${this.callIndex + 1} / ${CALLS.length}`);
+      this.timerText.setText("5");
+      this.callerText.setText(call.caller); this.clueText.setText(call.clue); this.numberText.setText(call.number);
+      this.popup.setVisible(false);
+      this.phoneBody.setAngle(-1);
+      this.tweens.add({ targets: this.phoneBody, angle: 1, duration: 80, yoyo: true, repeat: 5, ease: "Stepped" });
+      if (this.callIndex === 2 || this.callIndex === 5 || this.callIndex === 8) {
+        this.blocked = true; this.popup.setVisible(true); this.toast("广告遮住来电资料，先点右上角 ×");
+      } else this.toast("看清来电人和说话内容，再决定接还是挂");
+    }
+
+    private closePopup() {
+      if (this.paused || this.finished || !this.blocked) return;
+      this.blocked = false; this.popup.setVisible(false); this.addScore(25); this.burst(335, 273, 0xf2c94c); this.toast("广告关掉了，快看清楚来电");
+    }
+
+    private answer(accept: boolean) {
+      if (this.paused || this.finished || this.transitioning) return;
+      if (this.blocked) { this.stamp(235, 520, "先关广告", false); return; }
+      const call = this.current();
+      const correct = accept === call.safe;
+      if (correct) {
+        this.combo += 1; this.addScore(100 + this.combo * 18 + this.callSeconds * 8);
+        this.burst(235, 330, accept ? 0x3f9e58 : 0xd94d40); this.stamp(235, 500, this.combo > 1 ? `连中 ×${this.combo}` : "判断啱！");
+      } else {
+        this.combo = 0; this.addScore(-45); this.stamp(235, 500, call.safe ? "挂错熟人" : "接咗骗局", false);
+        this.toast(call.safe ? "这是已储存的熟人来电" : `危险提示：${call.clue}`, false);
+        if (this.loseLife() <= 0) { this.finish(false); return; }
+      }
+      this.transitioning = true; this.callIndex += 1;
+      if (this.callIndex >= CALLS.length) this.finish(true); else this.time.delayedCall(480, () => this.nextCall());
+    }
+
+    private tick() {
+      if (this.paused || this.finished || this.transitioning) return;
+      this.callSeconds -= 1; this.timerText.setText(String(Math.max(0, this.callSeconds)));
+      if (this.callSeconds <= 0) {
+        const call = this.current(); this.combo = 0; this.stamp(235, 500, "来电错过", false); this.toast(`来不及判断：${call.clue}`, false);
+        this.transitioning = true;
+        if (this.loseLife() <= 0) this.finish(false); else {
+          this.callIndex += 1;
+          if (this.callIndex >= CALLS.length) this.finish(false); else this.time.delayedCall(420, () => this.nextCall());
+        }
+      }
+    }
+
+    private finish(success: boolean) {
+      if (this.finished) return;
+      this.finished = true; this.time.removeAllEvents(); this.popup.setVisible(false);
+      const normalized = Math.min(100, Math.round(this.score / 13));
+      this.time.delayedCall(430, () => onComplete(normalized, success ? "诈骗来电会借助紧迫语气、陌生号码和遮眼广告抢走判断时间。把验证码和转账要求当成红灯，能替家人多守一道门。" : "字细、弹窗多、来电又急时，任何人都可能按错。与其责怪长者，不如教会一起看号码、看要求、慢一点决定。"));
     }
   }
 
@@ -346,10 +372,10 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     width: 430,
     height: 760,
     parent,
-    backgroundColor: "#0b1518",
+    backgroundColor: "#10232b",
     render: { antialias: false, pixelArt: true, roundPixels: true },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: level === "market" ? PixelMarketScene : PixelTwoDishScene,
+    scene: level === "crossing" ? CrossingScene : PhoneScene,
   };
   return new Phaser.Game(config);
 }
