@@ -23,6 +23,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
   const Phaser = (await import("phaser")).default;
   const FONT = '"PingFang TC", "Microsoft JhengHei", monospace';
   const RENDER_SCALE = window.devicePixelRatio > 1 ? 2 : 1;
+  const TEXT_RESOLUTION = RENDER_SCALE * 2;
 
   class CoarsePixelScene extends Phaser.Scene {
     protected score = 0;
@@ -39,7 +40,9 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
     }
 
     protected label(x: number, y: number, text: string | string[], style: Phaser.Types.GameObjects.Text.TextStyle) {
-      return this.add.text(x, y, text, { ...style, resolution: RENDER_SCALE });
+      const label = this.add.text(x, y, text, { ...style, resolution: TEXT_RESOLUTION });
+      label.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+      return label;
     }
 
     protected preloadAssets() {
@@ -60,7 +63,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
       this.add.rectangle(215, 37, 430, 74, 0x162328, 0.98).setDepth(90);
       this.add.rectangle(215, 73, 430, 5, 0xc9ad6f).setDepth(91);
       this.heartsText = this.label(62, 18, "♥ × 3", { fontFamily: FONT, fontSize: "15px", color: "#ff705d", fontStyle: "bold", stroke: "#481d1b", strokeThickness: 3 }).setDepth(92);
-      this.label(159, 11, kicker, { fontFamily: FONT, fontSize: "8px", color: "#c9ad6f", fontStyle: "bold" }).setDepth(92);
+      this.label(159, 10, kicker, { fontFamily: FONT, fontSize: "10px", color: "#e6cc8e", fontStyle: "bold" }).setDepth(92);
       this.label(159, 28, title, { fontFamily: FONT, fontSize: "17px", color: "#fff0c7", fontStyle: "bold" }).setDepth(92);
       this.scoreText = this.label(374, 22, "000", { fontFamily: FONT, fontSize: "19px", color: "#f2c94c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(92);
       const pause = this.add.rectangle(402, 29, 33, 33, 0x38474b).setStrokeStyle(3, 0xe9d18f).setInteractive({ useHandCursor: true }).setDepth(97);
@@ -277,7 +280,7 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
 
     private drawProgress() {
       this.add.rectangle(215, 101, 394, 43, 0xf2dca5).setStrokeStyle(5, 0x162328).setDepth(35);
-      this.progressText = this.label(35, 91, "来电 1 / 10", { fontFamily: FONT, fontSize: "11px", color: "#162328", fontStyle: "bold" }).setDepth(36);
+      this.progressText = this.label(35, 90, "来电 1 / 10", { fontFamily: FONT, fontSize: "12px", color: "#162328", fontStyle: "bold" }).setDepth(36);
       this.timerText = this.label(389, 86, "5", { fontFamily: FONT, fontSize: "23px", color: "#bd4b3c", fontStyle: "bold" }).setOrigin(1, 0).setDepth(36);
     }
 
@@ -290,10 +293,10 @@ export async function mountPixelGame({ parent, level, onComplete }: MountOptions
       const avatar = this.add.circle(0, -84, 39, 0x6f9aa7).setStrokeStyle(5, 0x162328);
       const head = this.add.circle(0, -92, 13, 0xf0b27d);
       const shoulders = this.add.rectangle(0, -64, 45, 19, 0x397c4f);
-      this.callerText = this.label(0, -28, "", { fontFamily: FONT, fontSize: "20px", color: "#162328", fontStyle: "bold", align: "center", wordWrap: { width: 190 } }).setOrigin(0.5);
-      this.numberText = this.label(0, 4, "", { fontFamily: FONT, fontSize: "9px", color: "#5c6968", fontStyle: "bold", align: "center" }).setOrigin(0.5);
+      this.callerText = this.label(0, -28, "", { fontFamily: FONT, fontSize: "22px", color: "#162328", fontStyle: "bold", align: "center", wordWrap: { width: 194 } }).setOrigin(0.5);
+      this.numberText = this.label(0, 6, "", { fontFamily: FONT, fontSize: "11px", color: "#465958", fontStyle: "bold", align: "center" }).setOrigin(0.5);
       const cluePlate = this.add.rectangle(0, 65, 188, 68, 0xfff1c9).setStrokeStyle(4, 0x162328);
-      this.clueText = this.label(0, 65, "", { fontFamily: FONT, fontSize: "13px", color: "#8d362f", fontStyle: "bold", align: "center", wordWrap: { width: 166 } }).setOrigin(0.5);
+      this.clueText = this.label(0, 65, "", { fontFamily: FONT, fontSize: "15px", color: "#8d362f", fontStyle: "bold", align: "center", wordWrap: { width: 174 } }).setOrigin(0.5);
       this.phoneBody.add([shadow, shell, screen, speaker, avatar, head, shoulders, this.callerText, this.numberText, cluePlate, this.clueText]);
       this.popup = this.add.container(240, 330).setDepth(70).setVisible(false);
       const popShadow = this.add.rectangle(6, 7, 230, 145, 0x071013);
