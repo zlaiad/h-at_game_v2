@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { PixelExperience } from "./PixelExperience";
 
 export const metadata: Metadata = {
-  title: "阿婆嘅一日 · 像素版",
-  description: "粗颗粒像素版本：晨运、饮茶、截小巴、过马路和来电判断五个生活挑战。",
+  title: "阿婆嘅一日",
+  description: "晨運、飲茶、截小巴、過馬路同來電判斷，五個生活挑戰。",
   openGraph: {
-    title: "阿婆嘅一日 · 像素版",
-    description: "五个单场景粗像素 Phaser 3 生活小游戏。",
+    title: "阿婆嘅一日",
+    description: "五個香港日常生活小遊戲，陪陳太完成一日挑戰。",
     images: [{ url: "/pixel/og.png", width: 1536, height: 1024 }],
     locale: "zh_HK",
     type: "website",

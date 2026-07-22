@@ -18,6 +18,6 @@ export function PixelPhaserGame({ level, onComplete, onQuit }: { level: PixelLev
   }, [level]);
   return <main className={`${s.phone} ${s.game}`} data-testid={`pixel-game-${level}`}>
     <div ref={host} className={s.gameHost} />
-    <button className={s.exit} onClick={onQuit} aria-label="退出像素游戏">×</button>
+    <button className={s.exit} onClick={onQuit} aria-label="離開遊戲">×</button>
   </main>;
 }

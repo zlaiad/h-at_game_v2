@@ -1,0 +1,350 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import s from "./mirror.module.css";
+import { ClinicGame, MarketGame, MinibusGame, NightGame, PillGame, StairsGame } from "./HongKongGames";
+
+type LevelId = "balance" | "medicine" | "minibus" | "crossing" | "market" | "clinic" | "stairs" | "scam" | "pills" | "night";
+type Screen = "home" | LevelId | "result" | "final";
+
+type Debrief = {
+  score: number;
+  title: string;
+  observation: string;
+  voice: string;
+  action: string;
+  outcome?: "success" | "failure";
+};
+
+const LEVELS: Array<{ id: LevelId; time: string; icon: string; title: string }> = [
+  { id: "balance", time: "清晨", icon: "起", title: "起身企穩" },
+  { id: "medicine", time: "晨早", icon: "藥", title: "睇清醫院藥袋" },
+  { id: "minibus", time: "上午", icon: "巴", title: "截綠色小巴" },
+  { id: "crossing", time: "上午", icon: "行", title: "安全島分段過路" },
+  { id: "market", time: "上午", icon: "餸", title: "街市買餸找續" },
+  { id: "clinic", time: "下晝", icon: "院", title: "公立醫院覆診" },
+  { id: "stairs", time: "下晝", icon: "樓", title: "舊樓行樓梯" },
+  { id: "scam", time: "晚上", icon: "電", title: "猜猜我是誰" },
+  { id: "pills", time: "晚上", icon: "丸", title: "按時食降壓藥" },
+  { id: "night", time: "深夜", icon: "夜", title: "摸黑去洗手間" },
+];
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk" | "phone" | "win" | "lose"; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className={`${s.character} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="陳太" />;
+}
+
+function Home({ completed, choose }: { completed: LevelId[]; choose: (level: LevelId) => void }) {
+  return <main className={`${s.phone} ${s.home}`}>
+    <div className={s.homeFrame}>
+      <div className={s.homeBackdrop} />
+      <div className={s.topBar}><span>♥ × 1</span><b>香港生活體感</b><em>{completed.length} / 10</em></div>
+      <header className={s.brand}>
+        <small>香港長者生活體驗</small>
+        <h1>阿婆嘅一日</h1>
+        <p>唔係做唔到，只係每一步都更費力。</p>
+      </header>
+      <Character className={s.homeCharacter} />
+      <section className={s.menu}>
+        <div className={s.menuLabel}>十段香港生活時光</div>
+        {LEVELS.map((level, index) => <button
+          key={level.id}
+          data-testid={`mirror-level-${level.id}`}
+          className={`${s.levelCard} ${s[`tone${index % 5 + 1}`]} ${completed.includes(level.id) ? s.cleared : ""}`}
+          onClick={() => choose(level.id)}
+        >
+          <i>{level.icon}</i><span><small>{level.time}</small><strong>{level.title}</strong></span><b>{completed.includes(level.id) ? "✓" : "▶"}</b>
+        </button>)}
+      </section>
+    </div>
+  </main>;
+}
+
+function GameShell({ title, time, scene, onExit, children }: { title: string; time: string; scene: string; onExit: () => void; children: React.ReactNode }) {
+  return <main className={`${s.phone} ${s.game} ${s[scene]}`}>
+    <div className={s.sceneWash} />
+    <div className={s.gameTop}>
+      <button onClick={onExit} aria-label="返回主頁">×</button>
+      <b>{title}</b><span>{time}</span>
+    </div>
+    <div className={s.gameBody}>{children}</div>
+  </main>;
+}
+
+function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
+  const [balance, setBalance] = useState(0);
+  const [remaining, setRemaining] = useState(15);
+  const [blackouts, setBlackouts] = useState(0);
+  const control = useRef(0);
+  const balanceRef = useRef(0);
+  const blackoutsRef = useRef(0);
+  const done = useRef(false);
+
+  useEffect(() => {
+    let frame = 0; let previous = performance.now(); let elapsed = 0;
+    const loop = (now: number) => {
+      const delta = Math.min((now - previous) / 1000, 0.08); previous = now; elapsed += delta;
+      const drift = Math.sin(elapsed * 2.3) * 0.34 + Math.sin(elapsed * 4.9 + 1.2) * 0.18;
+      balanceRef.current += (drift + control.current * 1.15) * delta;
+      if (Math.abs(balanceRef.current) > 1.02) {
+        blackoutsRef.current += 1; setBlackouts(blackoutsRef.current); balanceRef.current *= -0.38;
+      }
+      setBalance(balanceRef.current);
+      const left = Math.max(0, 15 - elapsed); setRemaining(left);
+      if (left <= 0 && !done.current) {
+        done.current = true;
+        const score = clamp(100 - blackoutsRef.current * 18 - Math.round(Math.abs(balanceRef.current) * 12), 30, 100);
+        finish({ score, title: blackoutsRef.current ? "終於企穩咗" : "慢慢起身，企得好穩", observation: "長者突然由瞓低變成站立，血壓調節未必跟得切，短短幾秒已經可能頭暈同失平衡。", voice: "「唔好催，等我坐一陣先起身。」", action: "提醒屋企人分三步起身：先轉側、再坐起、最後先企；床邊保持無雜物。" });
+        return;
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [finish]);
+
+  return <GameShell title="起身企穩" time="清晨 06:10" scene="bedroom" onExit={exit}>
+    <p className={s.brief}>按住左右兩邊，抵消身體搖晃；光球離開綠色區，眼前就會一黑。</p>
+    <section className={s.balanceScene}>
+      <div className={s.balanceBackdrop} />
+      <div className={s.blackout} style={{ opacity: clamp((Math.abs(balance) - 0.55) * 1.8, 0, 0.82) }} />
+      <div className={s.balanceInfo}><b>{Math.ceil(remaining)}</b><small>秒</small><span>眼前發黑 {blackouts} 次</span></div>
+    </section>
+    <div className={s.balanceTrack}><i /><b style={{ left: `${50 + balance * 45}%` }} /></div>
+    <div className={s.dualButtons}>
+      <button
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); control.current = -1; }}
+        onPointerUp={() => { control.current = 0; }}
+        onPointerCancel={() => { control.current = 0; }}
+        onPointerLeave={() => { control.current = 0; }}
+      >◀ 向左穩住</button>
+      <button
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); control.current = 1; }}
+        onPointerUp={() => { control.current = 0; }}
+        onPointerCancel={() => { control.current = 0; }}
+        onPointerLeave={() => { control.current = 0; }}
+      >向右穩住 ▶</button>
+    </div>
+  </GameShell>;
+}
+
+function MedicineGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
+  const [focusing, setFocusing] = useState(false);
+  const [stamina, setStamina] = useState(100);
+  const answered = useRef(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStamina((value) => {
+      if (focusing) return Math.max(0, value - 2.2);
+      return Math.min(100, value + 0.75);
+    }), 80);
+    return () => window.clearInterval(timer);
+  }, [focusing]);
+
+  const answer = (correct: boolean) => {
+    if (answered.current) return; answered.current = true;
+    finish(correct ? {
+      score: Math.round(65 + stamina * 0.35), title: "睇清楚醫院藥袋喇", observation: "公立醫院藥袋要同時睇清每次粒數、每日次數同飯前飯後；視力下降時，一行細字已經足以造成重複服藥。", voice: "「我唔係唔識字，係藥袋啲字真係太密。」", action: "用大字藥盒按早、午、晚分類，保留原本藥袋核對；有疑問就問藥劑師，唔好靠估。"
+    } : {
+      score: 35, title: "今次睇錯咗份量", observation: "睇唔清藥袋指示可能造成漏服或者重複服藥，唔應該只怪長者大意。", voice: "「大概係一日一次掛……唔想又打電話煩你。」", action: "定期核對藥袋標籤、覆診日期同剩餘藥量，避免只靠記憶。", outcome: "failure"
+    });
+  };
+
+  const focusHandlers = {
+    onPointerDown: () => { if (stamina > 2) setFocusing(true); },
+    onPointerUp: () => setFocusing(false), onPointerCancel: () => setFocusing(false), onPointerLeave: () => setFocusing(false),
+  };
+
+  return <GameShell title="睇清醫院藥袋" time="晨早 07:00" scene="medicineRoom" onExit={exit}>
+    <p className={s.brief}>公立醫院派咗幾包藥。按住「瞇眼睇清」可以短暫看清標籤，但眼力會快速消耗。</p>
+    <section className={s.medicinePanel}>
+      <div className={`${s.leaflet} ${focusing && stamina > 0 ? s.focused : ""}`}>
+        <h3>醫院管理局 · 藥物標籤</h3>
+        <p><b>降血壓藥</b>　每次一粒，每日兩次。</p>
+        <p>早餐及晚餐後服用；漏服後切勿自行加倍。</p>
+      </div>
+      <div className={s.glare} />
+    </section>
+    <div className={s.meterLabel}><span>眼力</span><b>{Math.round(stamina)}</b></div>
+    <div className={s.meter}><i style={{ width: `${stamina}%` }} /></div>
+    <button className={s.holdAction} disabled={stamina <= 0} {...focusHandlers}>👁 按住 · 瞇眼睇清</button>
+    <div className={s.question}><b>應該點樣食？</b><button onClick={() => answer(false)}>每日一次，每次兩粒</button><button onClick={() => answer(true)}>每日兩次，每次一粒</button><button onClick={() => answer(false)}>每日三次，每次半粒</button></div>
+  </GameShell>;
+}
+
+function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
+  const [progress, setProgress] = useState(0);
+  const [stamina, setStamina] = useState(100);
+  const [green, setGreen] = useState(true);
+  const [seconds, setSeconds] = useState(8);
+  const holding = useRef(false);
+  const progressRef = useRef(0);
+  const staminaRef = useRef(100);
+  const done = useRef(false);
+
+  useEffect(() => {
+    let frame = 0; let previous = performance.now(); let cycleElapsed = 0;
+    const loop = (now: number) => {
+      const delta = Math.min((now - previous) / 1000, 0.08); previous = now; cycleElapsed += delta;
+      const greenTime = 8;
+      const cycle = cycleElapsed % (greenTime + 5); const isGreen = cycle < greenTime; setGreen(isGreen); setSeconds(Math.ceil(isGreen ? greenTime - cycle : greenTime + 5 - cycle));
+      const safe = progressRef.current <= 2 || (progressRef.current >= 46 && progressRef.current <= 54) || progressRef.current >= 98;
+      if (!isGreen && !safe && !done.current) {
+        done.current = true;
+        finish({ score: 35, title: "紅燈喇，仲喺車路中間", observation: "長者步速較慢，出發時機同途中要唔要喺安全島停低，都需要同時判斷；就算已經盡力，亦可能趕唔切燈號。", voice: "「我真係已經行得好快……」", action: "綠燈亮起先出發；到安全島要再睇清剩餘時間，唔夠時間就停低等下一輪。", outcome: "failure" });
+        return;
+      }
+      if (holding.current) {
+        const speed = staminaRef.current > 35 ? 6.3 : 4.6;
+        progressRef.current = Math.min(100, progressRef.current + speed * delta);
+        staminaRef.current = Math.max(0, staminaRef.current - 8 * delta);
+      } else staminaRef.current = Math.min(100, staminaRef.current + 5 * delta);
+      setProgress(progressRef.current); setStamina(staminaRef.current);
+      if (progressRef.current >= 100 && !done.current) {
+        done.current = true;
+        finish({ score: clamp(Math.round(66 + staminaRef.current * 0.3), 70, 100), title: "安全過到對面", observation: "安全島只係中途避險位置。你可以按剩餘綠燈時間決定繼續，亦可以主動停低，等下一輪先完成另一半。", voice: "「唔使催，我睇清燈號先決定行唔行。」", action: "畀長者自己判斷出發時機；到安全島時再睇燈號，唔好由同行者催住繼續行。" });
+        return;
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    frame = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(frame);
+  }, [finish]);
+
+  const stopWalking = (event?: React.PointerEvent<HTMLButtonElement>) => {
+    holding.current = false;
+    if (event?.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  };
+  const holdHandlers = {
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      holding.current = true;
+    },
+    onPointerUp: stopWalking,
+    onPointerCancel: stopWalking,
+    onLostPointerCapture: () => { holding.current = false; },
+  };
+  const atIsland = progress >= 46 && progress <= 54;
+  const phaseMessage = progress < 46
+    ? "第一段：自己睇燈號，行去安全島"
+    : atIsland
+      ? green ? "安全島：仲係綠燈，可繼續或停低" : "安全島：紅燈，原地等候較安全"
+      : "第二段：繼續行到對面";
+  const phaseName = atIsland ? "island" : progress < 46 ? "first" : "second";
+
+  return <GameShell title="安全島分段過路" time="上午 09:30" scene="roadRoom" onExit={exit}>
+    <p className={s.brief}>自己留意燈號同倒數，按住前進、放手停低。到安全島可以繼續，亦可以自行決定等下一輪綠燈。</p>
+    <section className={s.roadStage}>
+      <div className={s.signal} data-green={green}><b>{seconds}</b><small>{green ? "綠燈" : "紅燈"}</small></div>
+      <div className={s.safeIsland}><span>安全島</span></div>
+      <div className={s.walkerOnRoad} style={{ left: `${8 + progress * 0.84}%` }}><Character pose="walk" /></div>
+    </section>
+    <div className={s.crossingPhase} data-phase={phaseName}>{phaseMessage}</div>
+    <div className={s.meterLabel}><span>腿力</span><b>{Math.round(stamina)}</b></div>
+    <div className={`${s.meter} ${s.staminaMeter}`}><i style={{ transform: `scaleX(${clamp(stamina / 100, 0, 1)})` }} /></div>
+    <button className={s.holdAction} {...holdHandlers}>按住前進  ▶</button>
+  </GameShell>;
+}
+
+function ScamGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
+  const [step, setStep] = useState(0);
+  const [wrongs, setWrongs] = useState(0);
+  const [gaveName, setGaveName] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [pressedChoice, setPressedChoice] = useState<number | null>(null);
+  const choiceTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (choiceTimer.current !== null) window.clearTimeout(choiceTimer.current);
+  }, []);
+  const chooseAnswer = (index: number, action: () => void) => {
+    if (pressedChoice !== null) return;
+    setPressedChoice(index);
+    choiceTimer.current = window.setTimeout(() => {
+      action();
+      setPressedChoice(null);
+      choiceTimer.current = null;
+    }, 180);
+  };
+  const lines = [
+    "嫲嫲，我換咗電話呀！估下我係邊個？",
+    gaveName ? "係呀，我係阿明。我畀人拉咗，要即刻交八萬蚊保釋金，千祈唔好話畀其他人知！" : "電話壞咗把聲唔同啫。總之我畀人拉咗，要即刻交八萬蚊保釋金！",
+    verified ? "你用原本電話打畀阿明——佢正喺屋企食飯，根本冇被捕。" : "對方不停催你：『而家即刻去銀行，唔係我會坐監！』",
+  ];
+  const safe = () => finish({ score: clamp(100 - wrongs * 15, 55, 100), title: "停一停，成功識破騙案", observation: "『猜猜我是誰』會利用長者自己講出嘅名字，再用親友情急同時間壓力阻止核實。最有效一步係收線，用原本電話直接聯絡家人。", voice: "「把聲唔似，但佢話自己係阿明，我一下就慌咗。」", action: "不透露姓名、不按對方指示交錢；先收線，用原有聯絡方式核實，懷疑受騙可致電防騙易 18222。" });
+  const lose = () => finish({ score: 20, title: "差啲交出八萬蚊", observation: "騙徒先取得親人名字，再製造被捕、受傷等緊急情況，令人冇時間冷靜核實。", voice: "「佢話阿明會坐監，我邊仲諗到咁多？」", action: "家人預先約定核實方法；任何陌生號碼要求現金或轉帳，都先收線再致電 18222 查詢。", outcome: "failure" });
+
+  return <GameShell title="猜猜我是誰" time="晚上 19:30" scene="phoneRoom" onExit={exit}>
+    <p className={s.brief}>陌生號碼自稱係屋企人，仲話有急事要錢。唔好跟住對方節奏，先核實身份。</p>
+    <section className={s.scamStage}>
+      <div className={s.unknownCaller}><span>？</span><b>不明來電</b><small>+852 6••• ••91</small></div>
+      <div key={step} className={s.callTranscript}>{lines[step]}</div>
+      {step === 0 && <div className={s.scamChoices}><button className={pressedChoice === 0 ? s.choicePressed : ""} onClick={() => chooseAnswer(0, () => { setGaveName(true); setWrongs(1); setStep(1); })}>「係阿明呀？」</button><button className={pressedChoice === 1 ? s.choicePressed : ""} onClick={() => chooseAnswer(1, () => setStep(1))}>「你先講自己叫咩名」</button></div>}
+      {step === 1 && <div className={s.scamChoices}><button className={pressedChoice === 0 ? s.choicePressed : ""} onClick={() => chooseAnswer(0, () => { setWrongs((value) => value + 1); setStep(2); })}>「要幾多錢？我去拎」</button><button className={pressedChoice === 1 ? s.choicePressed : ""} onClick={() => chooseAnswer(1, () => { setVerified(true); setStep(2); })}>收線，用原本電話打畀阿明</button></div>}
+      {step === 2 && <div className={s.scamChoices}>{verified ? <><button className={pressedChoice === 0 ? s.choicePressed : ""} onClick={() => chooseAnswer(0, safe)}>保留資料，致電 18222 查詢</button><button className={pressedChoice === 1 ? s.choicePressed : ""} onClick={() => chooseAnswer(1, safe)}>提醒屋企人有人冒認</button></> : <><button className={pressedChoice === 0 ? s.choicePressed : ""} onClick={() => chooseAnswer(0, lose)}>搭的士去交現金</button><button className={pressedChoice === 1 ? s.choicePressed : ""} onClick={() => chooseAnswer(1, safe)}>停低，先打畀屋企人核實</button></>}</div>}
+      <Character pose="phone" className={s.scamCharacter} />
+    </section>
+    <div className={s.phoneStats}><span>核實身份先</span><b>危險選擇 {wrongs} 次</b></div>
+  </GameShell>;
+}
+
+function Result({ level, result, completed, home, replay, next }: { level: LevelId; result: Debrief; completed: number; home: () => void; replay: () => void; next: () => void }) {
+  const isLast = completed >= LEVELS.length;
+  return <main className={`${s.phone} ${s.result}`}>
+    <div className={s.resultTop}><span>生活片段完成</span><b>{LEVELS.find((item) => item.id === level)?.title}</b></div>
+    <h2>{result.title}</h2>
+    <div className={s.resultScore}><b>{result.score}</b><span>分</span></div>
+    <Character pose={result.outcome === "failure" ? "lose" : "win"} className={s.resultCharacter} />
+    <section className={s.debrief}>
+      <small>生活觀察</small><p>{result.observation}</p>
+      <blockquote>{result.voice}</blockquote>
+      <div><b>今日可以做：</b>{result.action}</div>
+    </section>
+    <div className={s.resultActions}><button onClick={replay}>再玩一次</button><button onClick={home}>返回主頁</button><button className={s.nextButton} onClick={next}>{isLast ? "完成一日" : "下一段時光"}</button></div>
+  </main>;
+}
+
+function Final({ home }: { home: () => void }) {
+  return <main className={`${s.phone} ${s.final}`}>
+    <div className={s.finalGlow} />
+    <h1>呢一日，完成喇</h1>
+    <Character pose="win" className={s.finalCharacter} />
+    <p>你只玩咗十幾分鐘，<br />但身體限制同環境壓力，係好多長者每日都要處理嘅事。</p>
+    <section><b>由今日開始：</b><span>畀多幾秒，字放大一點，指示清楚一點；先問佢需要乜，而唔係催佢快啲。</span></section>
+    <button onClick={home}>再體驗一次</button>
+  </main>;
+}
+
+export function MirrorExperience() {
+  const [screen, setScreen] = useState<Screen>("home");
+  const [level, setLevel] = useState<LevelId>("balance");
+  const [completed, setCompleted] = useState<LevelId[]>([]);
+  const [result, setResult] = useState<Debrief | null>(null);
+
+  const choose = (next: LevelId) => { setLevel(next); setScreen(next); };
+  const finish = useCallback((debrief: Debrief) => {
+    setResult({ ...debrief, score: Math.round(debrief.score) }); setCompleted((items) => items.includes(level) ? items : [...items, level]); setScreen("result");
+  }, [level]);
+  const home = () => setScreen("home");
+  const next = () => {
+    if (completed.length >= LEVELS.length) { setScreen("final"); return; }
+    const current = LEVELS.findIndex((item) => item.id === level);
+    const candidate = [...LEVELS.slice(current + 1), ...LEVELS.slice(0, current + 1)].find((item) => !completed.includes(item.id));
+    if (candidate) choose(candidate.id); else setScreen("final");
+  };
+
+  if (screen === "home") return <Home completed={completed} choose={choose} />;
+  if (screen === "balance") return <BalanceGame finish={finish} exit={home} />;
+  if (screen === "medicine") return <MedicineGame finish={finish} exit={home} />;
+  if (screen === "minibus") return <MinibusGame finish={finish} exit={home} />;
+  if (screen === "crossing") return <CrossingGame finish={finish} exit={home} />;
+  if (screen === "market") return <MarketGame finish={finish} exit={home} />;
+  if (screen === "clinic") return <ClinicGame finish={finish} exit={home} />;
+  if (screen === "stairs") return <StairsGame finish={finish} exit={home} />;
+  if (screen === "scam") return <ScamGame finish={finish} exit={home} />;
+  if (screen === "pills") return <PillGame finish={finish} exit={home} />;
+  if (screen === "night") return <NightGame finish={finish} exit={home} />;
+  if (screen === "final") return <Final home={() => { setCompleted([]); setScreen("home"); }} />;
+  return result ? <Result level={level} result={result} completed={completed.length} home={home} replay={() => choose(level)} next={next} /> : null;
+}

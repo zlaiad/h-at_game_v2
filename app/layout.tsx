@@ -8,11 +8,11 @@ export async function generateMetadata(): Promise<Metadata> {
   const protocol = host.startsWith("localhost") ? "http" : "https";
   const origin = `${protocol}://${host}`;
   return {
-    title: "阿婆嘅一日 · 粗像素版",
-    description: "陪陈太晨运、饮茶、截小巴、过马路，并在客厅应对真假来电。",
+    title: "阿婆嘅一日",
+    description: "陪陳太晨運、飲茶、截小巴、過馬路，仲要喺客廳分辨真假來電。",
     openGraph: {
       title: "阿婆嘅一日",
-      description: "五个单场景粗像素 Phaser 3 生活小游戏。",
+      description: "五個香港日常生活小遊戲，陪陳太完成一日挑戰。",
       images: [{ url: `${origin}/pixel/og.png`, width: 1536, height: 1024 }],
       locale: "zh_HK",
       type: "website",

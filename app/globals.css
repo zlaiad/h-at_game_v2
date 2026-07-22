@@ -1,4 +1,4 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;overscroll-behavior:none}
-body{background:#071013;color:#fff0c7;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden}
+body{background:#071013;color:#fff0c7;font-family:"PingFang HK","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow:hidden;text-rendering:geometricPrecision;-webkit-font-smoothing:auto}
 button{font:inherit;color:inherit}
