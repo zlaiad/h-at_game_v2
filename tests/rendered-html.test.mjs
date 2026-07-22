@@ -112,6 +112,10 @@ test("keeps the ten Hong Kong scenes and local interactions", async () => {
   assert.match(games, /void ensureOrientationPermission\(\)/);
   assert.match(games, /stage === "catch" && !cupDraggingRef\.current/);
   assert.doesNotMatch(games, /controlMode|chooseDragControl|enableTiltControl/);
+  assert.doesNotMatch(experience, /[♥✓▶◀▲▼👁]/);
+  assert.doesNotMatch(games, /[♥✓▶◀▲▼👁]/);
+  assert.match(games, /aria-label="向左行"/);
+  assert.match(games, /aria-label="向右行"/);
   assert.doesNotMatch(games, /PILL_DAYS|makeTabletTray|weekPillBox|capProgressRef|releaseShake|bottleCap/);
   assert.match(games, /實際服藥必須依照個人藥物標籤及醫護指示/);
   assert.match(games, /排隊易/);
@@ -164,6 +168,11 @@ test("keeps the ten Hong Kong scenes and local interactions", async () => {
   assert.match(mirrorStyles, /\.blisterPack\{/);
   assert.match(mirrorStyles, /\.flyingPill\{/);
   assert.match(mirrorStyles, /\.movingMedicineCup\{/);
+  assert.match(mirrorStyles, /-webkit-touch-callout:none/);
+  assert.match(mirrorStyles, /\.controlGlyphUp\{/);
+  assert.match(mirrorStyles, /\.controlGlyphLeft\{/);
+  assert.match(mirrorStyles, /\.blisterPack\{[^}]*width:min\(258px,calc\(100% - 32px\)\)[^}]*transform:translateX\(-50%\) rotate\(-2deg\)/);
+  assert.match(mirrorStyles, /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(mirrorStyles, /\.sensorControls\{|\.sensorControlActive\{/);
   assert.match(mirrorStyles, /@keyframes activeBlister/);
   assert.doesNotMatch(mirrorStyles, /\.pillPlanStage\{|\.weekPillBox\{|\.pillBottle\{|pillBottleShake/);

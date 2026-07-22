@@ -31,6 +31,11 @@ const LEVELS: Array<{ id: LevelId; time: string; icon: string; title: string }> 
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+function DirectionGlyph({ direction }: { direction: "up" | "right" | "down" | "left" }) {
+  const className = direction === "up" ? s.controlGlyphUp : direction === "right" ? s.controlGlyphRight : direction === "down" ? s.controlGlyphDown : s.controlGlyphLeft;
+  return <i className={`${s.controlGlyph} ${className}`} aria-hidden="true" />;
+}
+
 function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk" | "phone" | "win" | "lose"; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
   return <img className={`${s.character} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="陳太" />;
@@ -40,7 +45,7 @@ function Home({ completed, choose }: { completed: LevelId[]; choose: (level: Lev
   return <main className={`${s.phone} ${s.home}`}>
     <div className={s.homeFrame}>
       <div className={s.homeBackdrop} />
-      <div className={s.topBar}><span>♥ × 1</span><b>香港生活體感</b><em>{completed.length} / 10</em></div>
+      <div className={s.topBar}><span className={s.lifeCount}><i aria-hidden="true" /><strong>× 1</strong></span><b>香港生活體感</b><em>{completed.length} / 10</em></div>
       <header className={s.brand}>
         <small>香港長者生活體驗</small>
         <h1>阿婆嘅一日</h1>
@@ -55,7 +60,7 @@ function Home({ completed, choose }: { completed: LevelId[]; choose: (level: Lev
           className={`${s.levelCard} ${s[`tone${index % 5 + 1}`]} ${completed.includes(level.id) ? s.cleared : ""}`}
           onClick={() => choose(level.id)}
         >
-          <i>{level.icon}</i><span><small>{level.time}</small><strong>{level.title}</strong></span><b>{completed.includes(level.id) ? "✓" : "▶"}</b>
+          <i>{level.icon}</i><span><small>{level.time}</small><strong>{level.title}</strong></span><b className={s.cardState}>{completed.includes(level.id) ? <i className={s.cardCheck} aria-label="已完成" /> : <DirectionGlyph direction="right" />}</b>
         </button>)}
       </section>
     </div>
@@ -119,13 +124,13 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
         onPointerUp={() => { control.current = 0; }}
         onPointerCancel={() => { control.current = 0; }}
         onPointerLeave={() => { control.current = 0; }}
-      >◀ 向左穩住</button>
+      ><DirectionGlyph direction="left" /><span>向左穩住</span></button>
       <button
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); control.current = 1; }}
         onPointerUp={() => { control.current = 0; }}
         onPointerCancel={() => { control.current = 0; }}
         onPointerLeave={() => { control.current = 0; }}
-      >向右穩住 ▶</button>
+      ><span>向右穩住</span><DirectionGlyph direction="right" /></button>
     </div>
   </GameShell>;
 }
@@ -169,7 +174,7 @@ function MedicineGame({ finish, exit }: { finish: (result: Debrief) => void; exi
     </section>
     <div className={s.meterLabel}><span>眼力</span><b>{Math.round(stamina)}</b></div>
     <div className={s.meter}><i style={{ width: `${stamina}%` }} /></div>
-    <button className={s.holdAction} disabled={stamina <= 0} {...focusHandlers}>👁 按住 · 瞇眼睇清</button>
+    <button className={s.holdAction} disabled={stamina <= 0} {...focusHandlers}><i className={s.eyeGlyph} aria-hidden="true" /><span>按住 · 瞇眼睇清</span></button>
     <div className={s.question}><b>應該點樣食？</b><button onClick={() => answer(false)}>每日一次，每次兩粒</button><button onClick={() => answer(true)}>每日兩次，每次一粒</button><button onClick={() => answer(false)}>每日三次，每次半粒</button></div>
   </GameShell>;
 }
@@ -244,7 +249,7 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
     <div className={s.crossingPhase} data-phase={phaseName}>{phaseMessage}</div>
     <div className={s.meterLabel}><span>腿力</span><b>{Math.round(stamina)}</b></div>
     <div className={`${s.meter} ${s.staminaMeter}`}><i style={{ transform: `scaleX(${clamp(stamina / 100, 0, 1)})` }} /></div>
-    <button className={s.holdAction} {...holdHandlers}>按住前進  ▶</button>
+    <button className={s.holdAction} {...holdHandlers}><span>按住前進</span><DirectionGlyph direction="right" /></button>
   </GameShell>;
 }
 
