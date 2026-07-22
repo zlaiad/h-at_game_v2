@@ -9,10 +9,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const origin = `${protocol}://${host}`;
   return {
     title: "阿婆嘅一日",
-    description: "陪陳太晨運、飲茶、截小巴、過馬路，仲要喺客廳分辨真假來電。",
+    description: "用十段香港日常小事，體驗長者面對嘅身體限制同環境壓力。",
     openGraph: {
       title: "阿婆嘅一日",
-      description: "五個香港日常生活小遊戲，陪陳太完成一日挑戰。",
+      description: "由公立醫院藥袋、小巴、安全島過路到電話騙案，親身感受香港長者一日之中嘅不便。",
       images: [{ url: `${origin}/pixel/og.png`, width: 1536, height: 1024 }],
       locale: "zh_HK",
       type: "website",
