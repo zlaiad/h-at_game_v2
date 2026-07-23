@@ -1,98 +1,131 @@
-# vinext-starter
+# 阿婆嘅一日：香港长者生活体验游戏
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+一款面向手机竖屏的互动体验游戏。玩家会经历十段香港日常生活片段，从起床、看药袋、乘坐小巴，到过马路、覆诊、爬楼梯和夜间如厕，感受长者在视力、听力、关节活动、平衡和反应速度方面遇到的不便。
 
-## Prerequisites
+游戏界面和文案使用繁体中文及香港本地用语。当前仓库只保留“岁月之镜”十关版本；根路径 `/` 与兼容路径 `/mirror` 会进入同一套游戏。
 
-- Node.js `>=22.13.0`
+![游戏预览](public/pixel/og.png)
 
-## Quick Start
+## 游戏内容
+
+| 时段 | 关卡 | 主要体验 |
+| --- | --- | --- |
+| 清晨 | 起身企稳 | 体位变化造成的头晕与失衡 |
+| 晨早 | 睇清医院药袋 | 视力下降时辨认密集药物说明 |
+| 上午 | 截绿色小巴 | 认路线、及时扬手、按钟与等车停稳 |
+| 上午 | 安全岛分段过路 | 步速、体力与灯号判断 |
+| 上午 | 街市买餸找续 | 嘈杂环境下听价、辨认港币与心算 |
+| 下昼 | 公立医院覆诊 | 屏幕反光、限时操作与量血压 |
+| 下昼 | 旧楼行楼梯 | 膝关节负担、交替迈步与心率管理 |
+| 晚上 | 猜猜我是谁 | 在电话骗局中核实身份 |
+| 晚上 | 按时食降压药 | 压泡罩、接药片、手指力量与手眼协调 |
+| 深夜 | 摸黑去洗手间 | 黑暗环境中的跌倒风险 |
+
+## 技术栈
+
+- Next.js 16、React 19、TypeScript
+- CSS Modules：界面、粗像素视觉和响应式布局
+- `requestAnimationFrame`：角色移动、力度条和实时小游戏逻辑
+- Device Orientation API：支持手机倾斜控制药杯
+- Vinext、Vite、Cloudflare Worker 兼容构建
+- Node.js `>= 22.13.0`
+
+项目不使用 Phaser，也没有数据库、登录系统或环境变量依赖。完成进度只保存在当前页面的 React 状态中，刷新页面后会重置。
+
+## 快速开始
 
 ```bash
-npm install
+npm ci
 npm run dev
-npm run build
 ```
 
-This starter does not use `wrangler.jsonc`.
+浏览器打开：
 
-## Included Shape
-
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
-
-## Workspace Auth Headers
-
-OpenAI workspace sites can read the current user's email from
-`oai-authenticated-user-email`.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
+```text
+http://localhost:3000
 ```
 
-## Optional Dispatch-Owned ChatGPT Sign-In
+## 局域网手机测试
 
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
+让电脑和手机连接同一个 Wi-Fi，然后运行：
 
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
+```bash
+npm run dev:lan
+```
 
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
+终端会显示类似下面的地址：
 
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
+```text
+Network: http://192.168.x.x:3000/
+```
 
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
+在手机浏览器中打开该 `Network` 地址即可。如果无法访问：
 
-## Useful Commands
+1. 允许 macOS 或 Windows 防火墙放行 Node.js。
+2. 暂时关闭可能阻断局域网连接的 VPN。
+3. 检查路由器是否启用了“客户端隔离”。
 
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
+普通局域网 HTTP 可以测试触控玩法。iOS Safari 通常只允许网页在 HTTPS 安全环境中读取陀螺仪；没有陀螺仪权限时，“按时食降压药”仍然可以用手指拖动药杯。
 
-## Learn More
+## 常用命令
 
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+```bash
+npm run dev       # 仅本机访问的开发服务器
+npm run dev:lan   # 同一局域网内可访问
+npm run lint      # 代码检查
+npm run build     # 生产构建
+npm test          # 构建并运行服务端回归测试
+npm run start     # 启动已构建版本
+```
+
+提交代码前建议至少运行：
+
+```bash
+npm run lint
+npm test
+```
+
+## 项目结构
+
+```text
+app/
+├── layout.tsx                    # 全局页面结构与分享元数据
+├── page.tsx                      # 默认入口
+└── mirror/
+    ├── MirrorExperience.tsx      # 首页、流程、结算页及四个关卡
+    ├── HongKongGames.tsx         # 其余六个香港生活关卡
+    ├── mirror.module.css         # 全部场景视觉、动画和手机适配
+    └── page.tsx                  # /mirror 兼容入口
+public/pixel/                     # 当前版本使用的人物、背景和道具图片
+tests/rendered-html.test.mjs      # 路由、文案、资源与关键玩法回归测试
+worker/index.ts                   # Cloudflare Worker 入口
+vite.config.ts                    # Vinext/Vite 本地与构建配置
+.openai/hosting.json              # OpenAI Sites 项目标识，不含访问密钥
+```
+
+`public/pixel` 是沿用下来的资源路径名称，不代表项目仍保留旧 Phaser 版本。
+
+## 修改关卡
+
+- 关卡顺序和标题：`app/mirror/MirrorExperience.tsx` 中的 `LEVELS`
+- 首页、结算页、起身、药袋、过马路、电话骗局：`MirrorExperience.tsx`
+- 小巴、街市、医院、楼梯、药片、夜间如厕：`HongKongGames.tsx`
+- 视觉与移动端适配：`app/mirror/mirror.module.css`
+- 图片资源：`public/pixel/`
+
+新增或删除关卡时，请同步更新 `LEVELS`、页面分支和 `tests/rendered-html.test.mjs`。
+
+## GitHub 分享
+
+仓库没有必须提交的密钥或 `.env` 文件。首次上传到新的 GitHub 仓库时：
+
+```bash
+git remote add origin <你的 GitHub 仓库地址>
+git push -u origin main
+```
+
+`.openai/hosting.json` 中的 `project_id` 只是现有 OpenAI Sites 项目标识，不是访问密钥。若同事只做本地开发，可以原样保留；若要部署到自己的 Sites 项目，应改用其新项目生成的配置。
+
+## 素材与授权
+
+人物、背景和道具图片集中在 `public/pixel/`。仓库目前未附带开源许可证；公开发布或允许仓库外复用素材前，请先按团队要求确认代码和 AI 美术资源的授权范围。

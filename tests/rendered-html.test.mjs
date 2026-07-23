@@ -165,14 +165,19 @@ test("ships the artwork required by the embodied-life edition", async () => {
   await Promise.all(assets.map((asset) => access(new URL(`../public/pixel/${asset}`, import.meta.url))));
 });
 
-test("root imports only the mirror experience and Phaser is removed", async () => {
+test("keeps only the mirror experience and its required runtime", async () => {
   const [page, packageJson] = await Promise.all([
     readFile(new URL("../app/page.tsx", import.meta.url), "utf8"),
     readFile(new URL("../package.json", import.meta.url), "utf8"),
   ]);
   assert.match(page, /<MirrorExperience/);
   assert.doesNotMatch(page, /PixelExperience/);
+  assert.match(packageJson, /"name": "apo-one-day-mirror"/);
+  assert.match(packageJson, /"dev:lan":/);
   assert.doesNotMatch(packageJson, /"phaser"/);
+  assert.doesNotMatch(packageJson, /drizzle|tailwind/);
   await assert.rejects(access(new URL("../app/pixel", import.meta.url)));
+  await assert.rejects(access(new URL("../app/chatgpt-auth.ts", import.meta.url)));
+  await assert.rejects(access(new URL("../db", import.meta.url)));
   assert.doesNotMatch(packageJson, /react-loading-skeleton/);
 });
