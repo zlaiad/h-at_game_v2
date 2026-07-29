@@ -77,6 +77,7 @@ export function MinibusGame({ finish, exit }: Props) {
   const [message, setMessage] = useState("搵去港鐵站嘅綠色小巴");
   const [nextStop, setNextStop] = useState(0);
   const [speed, setSpeed] = useState(0);
+  const [standHint, setStandHint] = useState("等紅色車速條清空");
   const markerRef = useRef(0);
   const mistakesRef = useRef(0);
   const speedRef = useRef(0);
@@ -97,10 +98,10 @@ export function MinibusGame({ finish, exit }: Props) {
   useEffect(() => {
     if (stage !== 2) return;
     let stop = 0;
-    const timer = window.setInterval(() => {
+    let timer = 0;
+    const advance = () => {
       stop += 1;
       if (stop >= MINIBUS_STOPS.length) {
-        window.clearInterval(timer);
         if (!done.current) {
           done.current = true;
           finish({ score: 35, title: "坐過咗站", observation: "車廂聲音嘈、落車鐘又細，等到睇清楚站名先反應，往往已經太遲。", voice: "「司機，唔該前面有落……啊，過咗喇。」", action: "同行時提早一個站提醒；司機應耐心等長者坐穩才開車、停定才讓乘客離座。", outcome: "failure" });
@@ -109,8 +110,10 @@ export function MinibusGame({ finish, exit }: Props) {
       }
       setNextStop(stop);
       setMessage(stop === MINIBUS_STOPS.length - 1 ? "下一站就係港鐵站，依家要按鐘" : `下一站：${MINIBUS_STOPS[stop]}`);
-    }, 1750);
-    return () => window.clearInterval(timer);
+      timer = window.setTimeout(advance, stop === MINIBUS_STOPS.length - 1 ? 4000 : 2200);
+    };
+    timer = window.setTimeout(advance, 2200);
+    return () => window.clearTimeout(timer);
   }, [stage, finish]);
 
   useEffect(() => {
@@ -126,7 +129,11 @@ export function MinibusGame({ finish, exit }: Props) {
       speedRef.current = nextSpeed;
       setSpeed(nextSpeed);
       if (nextSpeed <= 0) {
-        if (!stopped) { stopped = true; setMessage("架車停定喇，依家先慢慢起身"); }
+        if (!stopped) {
+          stopped = true;
+          setMessage("架車停定喇，依家先慢慢起身");
+          setStandHint("已停定，按下面按鈕起身落車");
+        }
         return;
       }
       frame = requestAnimationFrame(loop);
@@ -140,26 +147,28 @@ export function MinibusGame({ finish, exit }: Props) {
     else { addMistake(); setMessage("呢架唔去港鐵站，再睇清楚路線牌"); }
   };
   const wave = () => {
-    if (markerRef.current >= 37 && markerRef.current <= 63) { setNextStop(0); setStage(2); setMessage("坐穩睇住站名，去港鐵站要提早按鐘"); }
+    if (markerRef.current >= 37 && markerRef.current <= 63) { setNextStop(0); setStage(2); setMessage("目的地係港鐵站；見到「下一站：港鐵站」就按鐘"); }
     else { addMistake(); setMessage("太早／太遲揚手，架車未有停低"); }
   };
   const ring = () => {
     if (done.current || stage !== 2) return;
     if (nextStop !== MINIBUS_STOPS.length - 1) {
       addMistake();
-      setMessage(`太早按鐘喇，下一站只係${MINIBUS_STOPS[nextStop]}`);
+      setMessage(`下一站係${MINIBUS_STOPS[nextStop]}，未到港鐵站`);
       return;
     }
     speedRef.current = 100;
     setSpeed(100);
     setStage(3);
     setMessage("鐘按咗，但架車仲行緊，等停定先起身");
+    setStandHint("等紅色車速條完全清空，唔使搶快");
   };
   const standUp = () => {
     if (done.current || stage !== 3) return;
     if (speedRef.current > 0) {
       addMistake();
       setMessage("架車仲行緊，依家起身會失平衡");
+      setStandHint("仲行緊，等紅色車速條清空先按");
       return;
     }
     done.current = true;
@@ -167,21 +176,24 @@ export function MinibusGame({ finish, exit }: Props) {
   };
 
   return <Shell title="截綠色小巴" time="上午 09:00" scene="minibusRoom" exit={exit}>
-    <p className={s.brief}>睇清路線再揚手；上車後留意站名，去到目的地前一站按鐘，車停定先起身。</p>
+    <p className={s.brief}>睇清路線再揚手；當「下一站」顯示港鐵站就按鐘，車停定先起身。</p>
     <section className={s.minibusStage}>
       <div className={s.minibusBackdrop} /><Character pose="minibus" className={s.minibusCharacter} />
       <div className={s.minibusMessage}>{message}</div>
       {stage === 0 && <div className={s.routeGrid}><button onClick={() => chooseRoute(false)}>往沙田圍</button><button onClick={() => chooseRoute(true)}>港鐵站<br />循環線</button><button onClick={() => chooseRoute(false)}>往火炭</button></div>}
       {stage === 1 && <><div className={s.waveMeter}><i /><b style={{ left: `${marker}%` }} /></div><button className={s.busAction} onClick={wave}>揚手截車</button></>}
       {stage === 2 && <div className={s.journeyPanel}>
-        <div className={s.routeStops}>{MINIBUS_STOPS.map((stop, index) => <span key={stop} className={index < nextStop ? s.stopPassed : index === nextStop ? s.stopCurrent : ""}>{stop}</span>)}</div>
-        <div className={s.nextStop}><small>下一站</small><b>{MINIBUS_STOPS[nextStop]}</b></div>
-        <button className={s.bellButton} onClick={ring}>按鐘 · 有落唔該</button>
+        <div className={s.destinationPanel}><small>你要去</small><b>港鐵站</b><span>下一站顯示港鐵站時按鐘</span></div>
+        <div className={s.routeStops}>{MINIBUS_STOPS.map((stop, index) => <span key={stop} className={`${index < nextStop ? s.stopPassed : index === nextStop ? s.stopCurrent : ""} ${index === MINIBUS_STOPS.length - 1 ? s.targetStop : ""}`}>{stop}</span>)}</div>
+        <div className={s.nextStop} data-ready={nextStop === MINIBUS_STOPS.length - 1}><small>下一站</small><b>{MINIBUS_STOPS[nextStop]}</b><em>{nextStop === MINIBUS_STOPS.length - 1 ? "到喇，依家按鐘" : "未到目的地"}</em></div>
+        <button className={`${s.bellButton} ${nextStop === MINIBUS_STOPS.length - 1 ? s.bellReady : ""}`} onClick={ring}>{nextStop === MINIBUS_STOPS.length - 1 ? "依家按鐘 · 港鐵站有落" : "按鐘 · 港鐵站有落"}</button>
       </div>}
       {stage === 3 && <div className={s.stopPanel}>
-        <div className={s.speedHeader}><span>車速／搖晃</span><b>{speed > 0 ? "行駛中" : "已停定"}</b></div>
+        <div className={s.stopGuide} data-ready={speed <= 0}><b>{speed > 0 ? "先等架車停定" : "可以起身落車"}</b><span>{speed > 0 ? "車速條清空後再按" : "依家按下面按鈕"}</span></div>
+        <div className={s.speedHeader}><span>車速</span><b>{speed > 0 ? `減速中 ${speed}%` : "已停定"}</b></div>
         <div className={s.speedMeter}><i style={{ transform: `scaleX(${speed / 100})` }} /></div>
-        <button className={s.standButton} onClick={standUp}>停定先起身</button>
+        <button className={s.standButton} data-ready={speed <= 0} onClick={standUp}>{speed > 0 ? "等架車停定" : "架車已停 · 起身落車"}</button>
+        <small className={s.standFeedback} aria-live="polite">{standHint}</small>
       </div>}
     </section>
     <div className={s.timeoutNote}>失誤：{mistakes} 次</div>
@@ -320,6 +332,7 @@ export function PillGame({ finish, exit }: Props) {
   const [weakPresses, setWeakPresses] = useState(0);
   const [wrongCell, setWrongCell] = useState<number | null>(null);
   const [orientationStatus, setOrientationStatus] = useState<OrientationStatus>("idle");
+  const [sensorPromptOpen, setSensorPromptOpen] = useState(true);
   const [message, setMessage] = useState("按住亮起嘅泡罩");
   const stageRef = useRef<HTMLElement>(null);
   const blisterRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -390,13 +403,11 @@ export function PillGame({ finish, exit }: Props) {
       previous = now;
       const targetSpeed = clamp(tiltRef.current / 15, -1, 1) * 58;
       cupVelocityRef.current += (targetSpeed - cupVelocityRef.current) * Math.min(1, delta * 7.5);
-      if (stage === "catch" && !cupDraggingRef.current) {
+      if (!cupDraggingRef.current) {
         const next = clamp(cupXRef.current + cupVelocityRef.current * delta, 12, 88);
         if (next === 12 || next === 88) cupVelocityRef.current *= 0.35;
         cupXRef.current = next;
         setCupX(next);
-      } else if (stage !== "catch") {
-        cupVelocityRef.current *= Math.pow(0.08, delta);
       } else {
         cupVelocityRef.current = 0;
       }
@@ -404,7 +415,7 @@ export function PillGame({ finish, exit }: Props) {
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [orientationStatus, stage]);
+  }, [orientationStatus]);
 
   const finishGame = (finalCaught: number, finalMissed: number) => {
     if (done.current) return;
@@ -669,15 +680,20 @@ export function PillGame({ finish, exit }: Props) {
     if (!requiresPermission) attachSensorListeners(hasOrientation, hasMotion);
   }, [attachSensorListeners]);
 
+  const requestSensorFromPrompt = async () => {
+    await ensureOrientationPermission();
+    setSensorPromptOpen(false);
+  };
+
   const updateCup = (event: React.PointerEvent<HTMLElement>) => {
-    if (stage !== "catch" || !cupDraggingRef.current || !stageRef.current) return;
+    if (!cupDraggingRef.current || !stageRef.current) return;
     const rect = stageRef.current.getBoundingClientRect();
     const next = clamp((event.clientX - rect.left) / rect.width * 100, 12, 88);
     cupXRef.current = next;
     setCupX(next);
   };
   const startCup = (event: React.PointerEvent<HTMLElement>) => {
-    if (stage !== "catch") return;
+    if ((event.target as HTMLElement).closest("button")) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     cupDraggingRef.current = true;
@@ -696,6 +712,9 @@ export function PillGame({ finish, exit }: Props) {
   return <Shell title="按時食降壓藥" time="晚上 21:00" scene="pillRoom" exit={exit}>
     <p className={s.brief}>到綠色放手，接到三粒過關。</p>
     <section ref={stageRef} className={s.blisterStage} onPointerDown={startCup} onPointerMove={updateCup} onPointerUp={stopCup} onPointerCancel={stopCup}>
+      {sensorPromptOpen && <div className={s.sensorPermission} onPointerDown={(event) => event.stopPropagation()}>
+        <div><b>開啟重力感應</b><span>傾斜手機移動藥杯</span><button type="button" onClick={() => { void requestSensorFromPrompt(); }}>允許並開始</button></div>
+      </div>}
       <div className={s.blisterHud}><span>第 {round + 1} / {BLISTER_ROUNDS} 粒{weakPresses > 0 && <small> · 未壓出 {weakPresses}</small>}</span><b>接住 {caught}</b><i>跌咗 {missed}</i></div>
       <div className={s.forcePanel}>
         <div><span>指尖力度</span><small>{charging ? `${force}%` : stage === "catch" ? "接藥中" : "按住泡罩"}</small></div>
