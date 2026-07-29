@@ -286,8 +286,10 @@ export function StairsGame({ finish, exit }: Props) {
   </Shell>;
 }
 
-type OrientationStatus = "idle" | "requesting" | "calibrating" | "active" | "denied" | "unavailable";
+type OrientationStatus = "idle" | "requesting" | "starting" | "active" | "denied" | "insecure" | "unsupported";
 type OrientationEventConstructor = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<PermissionState> };
+type MotionEventConstructor = typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };
+type SensorSource = "orientation" | "motion";
 
 const BLISTER_ROUNDS = 5;
 
@@ -318,7 +320,7 @@ export function PillGame({ finish, exit }: Props) {
   const [weakPresses, setWeakPresses] = useState(0);
   const [wrongCell, setWrongCell] = useState<number | null>(null);
   const [orientationStatus, setOrientationStatus] = useState<OrientationStatus>("idle");
-  const [message, setMessage] = useState("按住閃緊嘅泡罩，力度去到綠色範圍就放手");
+  const [message, setMessage] = useState("按住亮起嘅泡罩");
   const stageRef = useRef<HTMLElement>(null);
   const blisterRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const chargingRef = useRef(false);
@@ -327,12 +329,15 @@ export function PillGame({ finish, exit }: Props) {
   const cupXRef = useRef(50);
   const cupVelocityRef = useRef(0);
   const cupDraggingRef = useRef(false);
-  const tiltCenterRef = useRef<number | null>(null);
   const filteredTiltRef = useRef(0);
   const tiltRef = useRef(0);
   const orientationListenerRef = useRef<((event: DeviceOrientationEvent) => void) | null>(null);
+  const motionListenerRef = useRef<((event: DeviceMotionEvent) => void) | null>(null);
+  const activeSensorRef = useRef<SensorSource | null>(null);
+  const sensorAttachedAtRef = useRef(0);
   const orientationTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const orientationPermissionAttemptedRef = useRef(false);
+  const releasePendingRef = useRef(false);
   const roundRef = useRef(0);
   const caughtRef = useRef(0);
   const missedRef = useRef(0);
@@ -368,6 +373,10 @@ export function PillGame({ finish, exit }: Props) {
     if (orientationListenerRef.current) {
       window.removeEventListener("deviceorientation", orientationListenerRef.current);
       orientationListenerRef.current = null;
+    }
+    if (motionListenerRef.current) {
+      window.removeEventListener("devicemotion", motionListenerRef.current);
+      motionListenerRef.current = null;
     }
   }, []);
 
@@ -427,7 +436,7 @@ export function PillGame({ finish, exit }: Props) {
     missedRef.current = nextMissed;
     setCaught(nextCaught);
     setMissed(nextMissed);
-    setMessage(didCatch ? "接住咗！準備下一粒" : "藥片跌咗落枱，下一粒要追住佢嘅方向");
+    setMessage(didCatch ? "接住咗！" : "跌咗，下一粒再試");
     if (roundRef.current >= BLISTER_ROUNDS - 1) {
       feedbackTimerRef.current = setTimeout(() => finishGame(nextCaught, nextMissed), 650);
       return;
@@ -438,7 +447,7 @@ export function PillGame({ finish, exit }: Props) {
       setForce(0);
       forceRef.current = 0;
       setStage("press");
-      setMessage("下一格泡罩亮起喇，按住再睇準力度");
+      setMessage("下一粒");
     }, 650);
   };
 
@@ -475,46 +484,42 @@ export function PillGame({ finish, exit }: Props) {
       flightFrameRef.current = requestAnimationFrame(loop);
     };
     setStage("catch");
-    setMessage(power > sweetSpot.end ? "太大力喇！藥片飛得好快，快啲移個杯去接" : "藥片彈出嚟喇，傾斜手機或左右拖動藥杯接住佢");
+    setMessage(power > sweetSpot.end ? "飛得快，移杯接住" : "傾斜或拖動藥杯");
     flightFrameRef.current = requestAnimationFrame(loop);
   };
 
   const pressBlister = (event: React.PointerEvent<HTMLButtonElement>, index: number) => {
-    void ensureOrientationPermission();
     if (stage !== "press" || chargingRef.current) return;
     if (index !== activeCell) {
       setWrongCell(index);
-      setMessage("唔係呢格，搵閃緊兼寫住『按』嗰格");
+      setMessage("按亮起嘅泡罩");
       if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
       feedbackTimerRef.current = setTimeout(() => setWrongCell(null), 320);
       return;
     }
     event.preventDefault();
-    if (orientationStatus === "active") {
-      tiltCenterRef.current = null;
-      filteredTiltRef.current = 0;
-      tiltRef.current = 0;
-      cupVelocityRef.current = 0;
-    }
     event.currentTarget.setPointerCapture(event.pointerId);
     chargeStartedRef.current = event.timeStamp;
     forceRef.current = 0;
     setForce(0);
     chargingRef.current = true;
     setCharging(true);
-    setMessage("按住……力度指針去到綠色就放手");
+    setMessage("到綠色就放手");
   };
-  const releaseBlister = () => {
-    if (!chargingRef.current || stage !== "press") return;
+  const releaseBlister = async () => {
+    if (!chargingRef.current || stage !== "press" || releasePendingRef.current) return;
     chargingRef.current = false;
     setCharging(false);
     const power = forceRef.current;
     if (power < sweetSpot.start) {
       weakPressesRef.current += 1;
       setWeakPresses(weakPressesRef.current);
-      setMessage("力度太細，鋁箔未穿；可以按耐少少再放手");
+      setMessage("力度太細，再試");
       return;
     }
+    releasePendingRef.current = true;
+    await ensureOrientationPermission();
+    releasePendingRef.current = false;
     setUsedCells((cells) => [...cells, activeCell]);
     launchPill(power);
   };
@@ -525,82 +530,144 @@ export function PillGame({ finish, exit }: Props) {
     forceRef.current = 0;
   };
 
-  const stopOrientation = useCallback(() => {
+  const stopSensors = useCallback(() => {
     if (orientationListenerRef.current) {
       window.removeEventListener("deviceorientation", orientationListenerRef.current);
       orientationListenerRef.current = null;
+    }
+    if (motionListenerRef.current) {
+      window.removeEventListener("devicemotion", motionListenerRef.current);
+      motionListenerRef.current = null;
     }
     if (orientationTimeoutRef.current) {
       clearTimeout(orientationTimeoutRef.current);
       orientationTimeoutRef.current = null;
     }
-    tiltCenterRef.current = null;
+    activeSensorRef.current = null;
     filteredTiltRef.current = 0;
     tiltRef.current = 0;
     cupVelocityRef.current = 0;
   }, []);
-  const attachOrientationListener = useCallback(() => {
-    if (orientationListenerRef.current) return;
-    stopOrientation();
+  const attachSensorListeners = useCallback((allowOrientation: boolean, allowMotion: boolean) => {
+    if (orientationListenerRef.current || motionListenerRef.current) return;
+    stopSensors();
     orientationPermissionAttemptedRef.current = true;
-    setOrientationStatus("calibrating");
-    const listener = (event: DeviceOrientationEvent) => {
-      if (typeof event.gamma !== "number") return;
-      if (tiltCenterRef.current === null) {
-        tiltCenterRef.current = event.gamma;
+    sensorAttachedAtRef.current = performance.now();
+    setOrientationStatus("starting");
+
+    const applyReading = (source: SensorSource, rawValue: number, gain: number) => {
+      if (source === "motion" && activeSensorRef.current === "orientation") return;
+      const firstReading = activeSensorRef.current === null;
+      if (source === "orientation" && activeSensorRef.current !== "orientation") {
+        activeSensorRef.current = "orientation";
         filteredTiltRef.current = 0;
         tiltRef.current = 0;
-        if (orientationTimeoutRef.current) {
-          clearTimeout(orientationTimeoutRef.current);
-          orientationTimeoutRef.current = null;
-        }
-        setOrientationStatus("active");
-        return;
       }
-      const offset = clamp(event.gamma - tiltCenterRef.current, -20, 20);
+      if (activeSensorRef.current === null) activeSensorRef.current = source;
+      if (orientationTimeoutRef.current) {
+        clearTimeout(orientationTimeoutRef.current);
+        orientationTimeoutRef.current = null;
+      }
+      if (firstReading) setOrientationStatus("active");
+      const offset = clamp(rawValue * gain, -20, 20);
       filteredTiltRef.current = filteredTiltRef.current * 0.82 + offset * 0.18;
       tiltRef.current = Math.abs(filteredTiltRef.current) < 2.4 ? 0 : filteredTiltRef.current;
     };
-    orientationListenerRef.current = listener;
-    window.addEventListener("deviceorientation", listener);
+
+    if (allowOrientation) {
+      const orientationListener = (event: DeviceOrientationEvent) => {
+        if (typeof event.gamma !== "number") return;
+        applyReading("orientation", event.gamma, 1);
+      };
+      orientationListenerRef.current = orientationListener;
+      window.addEventListener("deviceorientation", orientationListener);
+    }
+    if (allowMotion) {
+      const motionListener = (event: DeviceMotionEvent) => {
+        const gravityX = event.accelerationIncludingGravity?.x;
+        if (typeof gravityX !== "number") return;
+        if (activeSensorRef.current === null && performance.now() - sensorAttachedAtRef.current < 250) return;
+        applyReading("motion", -gravityX, 3.2);
+      };
+      motionListenerRef.current = motionListener;
+      window.addEventListener("devicemotion", motionListener);
+    }
+
     orientationTimeoutRef.current = setTimeout(() => {
-      if (tiltCenterRef.current !== null) return;
-      if (orientationListenerRef.current) window.removeEventListener("deviceorientation", orientationListenerRef.current);
-      orientationListenerRef.current = null;
-      setOrientationStatus("unavailable");
-    }, 1500);
-  }, [stopOrientation]);
+      if (activeSensorRef.current !== null) return;
+      setOrientationStatus("unsupported");
+    }, 2500);
+  }, [stopSensors]);
   const ensureOrientationPermission = async () => {
-    if (orientationListenerRef.current || orientationPermissionAttemptedRef.current) return;
-    if (!window.isSecureContext || !("DeviceOrientationEvent" in window)) {
+    if (orientationListenerRef.current || motionListenerRef.current || orientationPermissionAttemptedRef.current) return;
+    if (!window.isSecureContext) {
       orientationPermissionAttemptedRef.current = true;
-      setOrientationStatus("unavailable");
+      setOrientationStatus("insecure");
       return;
     }
-    const OrientationEventApi = window.DeviceOrientationEvent as OrientationEventConstructor;
-    if (typeof OrientationEventApi.requestPermission !== "function") {
-      attachOrientationListener();
+    const hasOrientation = "DeviceOrientationEvent" in window;
+    const hasMotion = "DeviceMotionEvent" in window;
+    if (!hasOrientation && !hasMotion) {
+      orientationPermissionAttemptedRef.current = true;
+      setOrientationStatus("unsupported");
       return;
     }
+
+    const OrientationEventApi = hasOrientation ? window.DeviceOrientationEvent as OrientationEventConstructor : null;
+    const MotionEventApi = hasMotion ? window.DeviceMotionEvent as MotionEventConstructor : null;
+    const orientationNeedsPermission = typeof OrientationEventApi?.requestPermission === "function";
+    const motionNeedsPermission = typeof MotionEventApi?.requestPermission === "function";
+    if (!orientationNeedsPermission && !motionNeedsPermission) {
+      attachSensorListeners(hasOrientation, hasMotion);
+      return;
+    }
+
     orientationPermissionAttemptedRef.current = true;
     setOrientationStatus("requesting");
-    try {
-      const permission = await OrientationEventApi.requestPermission();
-      if (permission !== "granted") {
-        setOrientationStatus("denied");
-        return;
+    let allowOrientation = hasOrientation && !orientationNeedsPermission;
+    let allowMotion = hasMotion && !motionNeedsPermission;
+    const permissionRequests: Promise<{ source: SensorSource; permission: PermissionState }>[] = [];
+
+    if (orientationNeedsPermission && OrientationEventApi?.requestPermission) {
+      try {
+        permissionRequests.push(OrientationEventApi.requestPermission().then((permission) => ({ source: "orientation", permission })));
+      } catch {
+        // Keep requesting the motion sensor; Safari can expose the two APIs separately.
       }
-      attachOrientationListener();
-    } catch {
-      setOrientationStatus("denied");
     }
+    if (motionNeedsPermission && MotionEventApi?.requestPermission) {
+      try {
+        permissionRequests.push(MotionEventApi.requestPermission().then((permission) => ({ source: "motion", permission })));
+      } catch {
+        // Touch dragging remains available if the motion permission request fails.
+      }
+    }
+
+    const results = await Promise.allSettled(permissionRequests);
+    results.forEach((result) => {
+      if (result.status !== "fulfilled" || result.value.permission !== "granted") return;
+      if (result.value.source === "orientation") allowOrientation = true;
+      if (result.value.source === "motion") allowMotion = true;
+    });
+    if (!allowOrientation && !allowMotion) {
+      setOrientationStatus("denied");
+      return;
+    }
+    attachSensorListeners(allowOrientation, allowMotion);
   };
 
   useEffect(() => {
-    if (!window.isSecureContext || !("DeviceOrientationEvent" in window)) return;
-    const OrientationEventApi = window.DeviceOrientationEvent as OrientationEventConstructor;
-    if (typeof OrientationEventApi.requestPermission !== "function") attachOrientationListener();
-  }, [attachOrientationListener]);
+    if (!window.isSecureContext) return;
+    const hasOrientation = "DeviceOrientationEvent" in window;
+    const hasMotion = "DeviceMotionEvent" in window;
+    if (!hasOrientation && !hasMotion) return;
+    const OrientationEventApi = hasOrientation ? window.DeviceOrientationEvent as OrientationEventConstructor : null;
+    const MotionEventApi = hasMotion ? window.DeviceMotionEvent as MotionEventConstructor : null;
+    const requiresPermission =
+      typeof OrientationEventApi?.requestPermission === "function" ||
+      typeof MotionEventApi?.requestPermission === "function";
+    if (!requiresPermission) attachSensorListeners(hasOrientation, hasMotion);
+  }, [attachSensorListeners]);
 
   const updateCup = (event: React.PointerEvent<HTMLElement>) => {
     if (stage !== "catch" || !cupDraggingRef.current || !stageRef.current) return;
@@ -618,9 +685,16 @@ export function PillGame({ finish, exit }: Props) {
     updateCup(event);
   };
   const stopCup = () => { cupDraggingRef.current = false; };
+  const orientationHint =
+    orientationStatus === "active" ? "重力：開" :
+    orientationStatus === "requesting" || orientationStatus === "starting" ? "重力：連接中" :
+    orientationStatus === "denied" ? "重力：未授權" :
+    orientationStatus === "insecure" ? "重力：需 HTTPS" :
+    orientationStatus === "unsupported" ? "重力：不可用" :
+    "重力：待啟用";
 
   return <Shell title="按時食降壓藥" time="晚上 21:00" scene="pillRoom" exit={exit}>
-    <p className={s.brief}>按住泡罩控制力度，放手將藥片壓出；藥片彈起後，可傾斜手機或用手指左右拖動藥杯。五粒之中接到三粒就過關。</p>
+    <p className={s.brief}>到綠色放手，接到三粒過關。</p>
     <section ref={stageRef} className={s.blisterStage} onPointerDown={startCup} onPointerMove={updateCup} onPointerUp={stopCup} onPointerCancel={stopCup}>
       <div className={s.blisterHud}><span>第 {round + 1} / {BLISTER_ROUNDS} 粒{weakPresses > 0 && <small> · 未壓出 {weakPresses}</small>}</span><b>接住 {caught}</b><i>跌咗 {missed}</i></div>
       <div className={s.forcePanel}>
@@ -642,7 +716,7 @@ export function PillGame({ finish, exit }: Props) {
             aria-label={used ? "空泡罩" : active ? "按住這格泡罩" : "未使用泡罩"}
             disabled={used || stage === "catch"}
             onPointerDown={(event) => pressBlister(event, index)}
-            onPointerUp={releaseBlister}
+            onPointerUp={() => { void releaseBlister(); }}
             onPointerCancel={cancelPress}
           ><i />{active && <span>按</span>}</button>;
         })}
@@ -650,8 +724,9 @@ export function PillGame({ finish, exit }: Props) {
       <div className={s.blisterMessage} aria-live="polite">{message}</div>
       {flight && <i className={s.flyingPill} style={{ left: flight.x, top: flight.y, transform: `translate(-50%,-50%) rotate(${flight.angle}deg)` }} />}
       <div className={`${s.movingMedicineCup} ${stage === "catch" ? s.cupReady : ""}`} style={{ left: `${cupX}%` }}><span>藥杯</span></div>
-      <div className={s.cupTrack}><i /><span>{orientationStatus === "active" ? "傾斜／拖動" : "左右拖動"}</span></div>
-      <small className={s.blisterFootnote}>虛構操作練習 · 實際服藥必須依照個人藥物標籤及醫護指示</small>
+      <div className={s.cupTrack}><i /></div>
+      <span className={s.sensorBadge} data-status={orientationStatus} aria-live="polite">{orientationHint}</span>
+      <small className={s.blisterFootnote}>實際服藥請依照藥物標籤及醫護指示</small>
     </section>
   </Shell>;
 }

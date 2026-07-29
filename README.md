@@ -67,11 +67,36 @@ Network: http://192.168.x.x:3000/
 
 普通局域网 HTTP 可以测试触控玩法。iOS Safari 通常只允许网页在 HTTPS 安全环境中读取陀螺仪；没有陀螺仪权限时，“按时食降压药”仍然可以用手指拖动药杯。
 
+### 测试重力感应
+
+手机传感器需要 HTTPS。先在第一个终端启动本地游戏：
+
+```bash
+npm run dev:lan
+```
+
+再打开第二个终端，建立临时 HTTPS 隧道：
+
+```bash
+npm run tunnel:https
+```
+
+第一次运行时会询问是否下载 Cloudflare 官方 `cloudflared`，输入 `y`。随后终端会显示一个临时的：
+
+```text
+https://随机名称.trycloudflare.com
+```
+
+用手机打开该 HTTPS 地址，进入“按时食降压药”。第一次把力度放到绿色范围并松手时，允许浏览器访问“动作与方向”；界面显示“重力：开”后，倾斜手机即可移动药杯。
+
+临时隧道仅用于调试：地址每次都会变化，停止命令后立即失效，并且任何知道地址的人都可能在隧道运行期间访问游戏。
+
 ## 常用命令
 
 ```bash
 npm run dev       # 仅本机访问的开发服务器
 npm run dev:lan   # 同一局域网内可访问
+npm run tunnel:https # 建立手机传感器测试用的临时 HTTPS 地址
 npm run lint      # 代码检查
 npm run build     # 生产构建
 npm test          # 构建并运行服务端回归测试
