@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import s from "./mirror.module.css";
 import { crossesCupRim } from "./gameLogic";
-import { probeSensorAccess, requestSensorAccess, rememberSensorAccess, hasSensorAccess } from "./sensorAccess";
+import { probeSensorAccess, requestSensorAccess, rememberSensorAccess, hasSensorAccess, sensorToGameDirection } from "./sensorAccess";
 
 export type HongKongDebrief = {
   score: number;
@@ -594,7 +594,7 @@ export function PillGame({ finish, exit }: Props) {
         orientationTimeoutRef.current = null;
       }
       if (firstReading) setOrientationStatus("active");
-      const offset = clamp(rawValue * gain, -20, 20);
+      const offset = clamp(sensorToGameDirection(rawValue) * gain, -20, 20);
       filteredTiltRef.current = filteredTiltRef.current * 0.82 + offset * 0.18;
       tiltRef.current = Math.abs(filteredTiltRef.current) < 2.4 ? 0 : filteredTiltRef.current;
     };

@@ -1,4 +1,4 @@
-import { requestSensorAccess, rememberSensorAccess, type SensorAccess } from "./sensorAccess.ts";
+import { requestSensorAccess, rememberSensorAccess, sensorToGameDirection, type SensorAccess } from "./sensorAccess.ts";
 export type TiltStatus = "idle" | "requesting" | "waiting" | "active" | "denied" | "unavailable";
 
 // Called directly from a tap: Safari requires permission requests within that gesture.
@@ -17,7 +17,7 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
     if (!Number.isFinite(degrees)) return;
     lastReading = performance.now();
     if (!active) { active = true; onStatus("active"); }
-    onReading(Math.abs(degrees) < 1.5 ? 0 : Math.max(-1, Math.min(1, degrees / 22)));
+    onReading(Math.abs(degrees) < 1.5 ? 0 : Math.max(-1, Math.min(1, sensorToGameDirection(degrees) / 22)));
   };
   const angle = () => (window.screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0) * Math.PI / 180;
   const orient = (event: DeviceOrientationEvent) => {

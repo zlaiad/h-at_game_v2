@@ -5,6 +5,10 @@ const requests = new WeakMap<Window, Promise<SensorAccess>>();
 const none = (reason: SensorAccess["reason"]): SensorAccess => ({ orientation: false, motion: false, reason });
 export const hasSensorAccess = (access: SensorAccess) => access.orientation || access.motion;
 
+// Shared game-control direction, corrected from phone playtesting.
+// Apply once after sensor-axis conversion; never to button or drag inputs.
+export const sensorToGameDirection = (value: number): number => -value;
+
 function APIs() {
   return {
     orientation: window.DeviceOrientationEvent as unknown as SensorApi | undefined,
