@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import s from "./mirror.module.css";
 import { crossesCupRim } from "./gameLogic";
+import { probeSensorAccess, requestSensorAccess, rememberSensorAccess, hasSensorAccess } from "./sensorAccess";
 
 export type HongKongDebrief = {
   score: number;
@@ -300,8 +301,6 @@ export function StairsGame({ finish, exit }: Props) {
 }
 
 type OrientationStatus = "idle" | "requesting" | "starting" | "active" | "denied" | "insecure" | "unsupported";
-type OrientationEventConstructor = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<PermissionState> };
-type MotionEventConstructor = typeof DeviceMotionEvent & { requestPermission?: () => Promise<PermissionState> };
 type SensorSource = "orientation" | "motion";
 
 const BLISTER_ROUNDS = 5;
@@ -333,7 +332,9 @@ export function PillGame({ finish, exit }: Props) {
   const [weakPresses, setWeakPresses] = useState(0);
   const [wrongCell, setWrongCell] = useState<number | null>(null);
   const [orientationStatus, setOrientationStatus] = useState<OrientationStatus>("idle");
-  const [sensorPromptOpen, setSensorPromptOpen] = useState(true);
+  const [sensorPromptOpen, setSensorPromptOpen] = useState(false);
+  const [checkingSensor, setCheckingSensor] = useState(true);
+  const mountedRef = useRef(false);
   const [message, setMessage] = useState("按住亮起嘅泡罩");
   const stageRef = useRef<HTMLElement>(null);
   const blisterRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -378,21 +379,25 @@ export function PillGame({ finish, exit }: Props) {
     return () => cancelAnimationFrame(frame);
   }, [charging, round]);
 
-  useEffect(() => () => {
-    cancelAnimationFrame(flightFrameRef.current);
-    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
-    if (orientationTimeoutRef.current) {
-      clearTimeout(orientationTimeoutRef.current);
-      orientationTimeoutRef.current = null;
-    }
-    if (orientationListenerRef.current) {
-      window.removeEventListener("deviceorientation", orientationListenerRef.current);
-      orientationListenerRef.current = null;
-    }
-    if (motionListenerRef.current) {
-      window.removeEventListener("devicemotion", motionListenerRef.current);
-      motionListenerRef.current = null;
-    }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelAnimationFrame(flightFrameRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+      if (orientationTimeoutRef.current) {
+        clearTimeout(orientationTimeoutRef.current);
+        orientationTimeoutRef.current = null;
+      }
+      if (orientationListenerRef.current) {
+        window.removeEventListener("deviceorientation", orientationListenerRef.current);
+        orientationListenerRef.current = null;
+      }
+      if (motionListenerRef.current) {
+        window.removeEventListener("devicemotion", motionListenerRef.current);
+        motionListenerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -536,6 +541,7 @@ export function PillGame({ finish, exit }: Props) {
     }
     releasePendingRef.current = true;
     await ensureOrientationPermission();
+    if (!mountedRef.current) return;
     releasePendingRef.current = false;
     setUsedCells((cells) => [...cells, activeCell]);
     launchPill(power);
@@ -573,6 +579,8 @@ export function PillGame({ finish, exit }: Props) {
     setOrientationStatus("starting");
 
     const applyReading = (source: SensorSource, rawValue: number, gain: number) => {
+      if (!Number.isFinite(rawValue)) return;
+      rememberSensorAccess({ orientation: source === "orientation", motion: source === "motion" });
       if (source === "motion" && activeSensorRef.current === "orientation") return;
       const firstReading = activeSensorRef.current === null;
       if (source === "orientation" && activeSensorRef.current !== "orientation") {
@@ -617,78 +625,32 @@ export function PillGame({ finish, exit }: Props) {
   }, [stopSensors]);
   const ensureOrientationPermission = async () => {
     if (orientationListenerRef.current || motionListenerRef.current || orientationPermissionAttemptedRef.current) return;
-    if (!window.isSecureContext) {
-      orientationPermissionAttemptedRef.current = true;
-      setOrientationStatus("insecure");
-      return;
-    }
-    const hasOrientation = "DeviceOrientationEvent" in window;
-    const hasMotion = "DeviceMotionEvent" in window;
-    if (!hasOrientation && !hasMotion) {
-      orientationPermissionAttemptedRef.current = true;
-      setOrientationStatus("unsupported");
-      return;
-    }
-
-    const OrientationEventApi = hasOrientation ? window.DeviceOrientationEvent as OrientationEventConstructor : null;
-    const MotionEventApi = hasMotion ? window.DeviceMotionEvent as MotionEventConstructor : null;
-    const orientationNeedsPermission = typeof OrientationEventApi?.requestPermission === "function";
-    const motionNeedsPermission = typeof MotionEventApi?.requestPermission === "function";
-    if (!orientationNeedsPermission && !motionNeedsPermission) {
-      attachSensorListeners(hasOrientation, hasMotion);
-      return;
-    }
-
     orientationPermissionAttemptedRef.current = true;
     setOrientationStatus("requesting");
-    let allowOrientation = hasOrientation && !orientationNeedsPermission;
-    let allowMotion = hasMotion && !motionNeedsPermission;
-    const permissionRequests: Promise<{ source: SensorSource; permission: PermissionState }>[] = [];
-
-    if (orientationNeedsPermission && OrientationEventApi?.requestPermission) {
-      try {
-        permissionRequests.push(OrientationEventApi.requestPermission().then((permission) => ({ source: "orientation", permission })));
-      } catch {
-        // Keep requesting the motion sensor; Safari can expose the two APIs separately.
-      }
-    }
-    if (motionNeedsPermission && MotionEventApi?.requestPermission) {
-      try {
-        permissionRequests.push(MotionEventApi.requestPermission().then((permission) => ({ source: "motion", permission })));
-      } catch {
-        // Touch dragging remains available if the motion permission request fails.
-      }
-    }
-
-    const results = await Promise.allSettled(permissionRequests);
-    results.forEach((result) => {
-      if (result.status !== "fulfilled" || result.value.permission !== "granted") return;
-      if (result.value.source === "orientation") allowOrientation = true;
-      if (result.value.source === "motion") allowMotion = true;
-    });
-    if (!allowOrientation && !allowMotion) {
-      setOrientationStatus("denied");
-      return;
-    }
-    attachSensorListeners(allowOrientation, allowMotion);
+    const access = await requestSensorAccess();
+    if (!mountedRef.current) return;
+    if (hasSensorAccess(access)) attachSensorListeners(access.orientation, access.motion);
+    else setOrientationStatus(access.reason === "insecure" ? "insecure" : access.reason === "denied" ? "denied" : "unsupported");
   };
 
   useEffect(() => {
-    if (!window.isSecureContext) return;
-    const hasOrientation = "DeviceOrientationEvent" in window;
-    const hasMotion = "DeviceMotionEvent" in window;
-    if (!hasOrientation && !hasMotion) return;
-    const OrientationEventApi = hasOrientation ? window.DeviceOrientationEvent as OrientationEventConstructor : null;
-    const MotionEventApi = hasMotion ? window.DeviceMotionEvent as MotionEventConstructor : null;
-    const requiresPermission =
-      typeof OrientationEventApi?.requestPermission === "function" ||
-      typeof MotionEventApi?.requestPermission === "function";
-    if (!requiresPermission) attachSensorListeners(hasOrientation, hasMotion);
+    const controller = new AbortController();
+    void probeSensorAccess(controller.signal).then((access) => {
+      if (controller.signal.aborted) return;
+      setCheckingSensor(false);
+      if (hasSensorAccess(access)) attachSensorListeners(access.orientation, access.motion);
+      else if (access.reason === "prompt") setSensorPromptOpen(true);
+      else {
+        orientationPermissionAttemptedRef.current = true;
+        setOrientationStatus(access.reason === "insecure" ? "insecure" : "unsupported");
+      }
+    });
+    return () => controller.abort();
   }, [attachSensorListeners]);
 
   const requestSensorFromPrompt = async () => {
     await ensureOrientationPermission();
-    setSensorPromptOpen(false);
+    if (mountedRef.current) setSensorPromptOpen(false);
   };
 
   const updateCup = (event: React.PointerEvent<HTMLElement>) => {
@@ -718,6 +680,7 @@ export function PillGame({ finish, exit }: Props) {
   return <Shell title="按時食降壓藥" time="晚上 21:00" scene="pillRoom" exit={exit}>
     <p className={s.brief}>到綠色放手，接到三粒過關。</p>
     <section ref={stageRef} className={s.blisterStage} onPointerDown={startCup} onPointerMove={updateCup} onPointerUp={stopCup} onPointerCancel={stopCup}>
+      {checkingSensor && <div className={s.sensorPermission}><div><b>準備感應中…</b></div></div>}
       {sensorPromptOpen && <div className={s.sensorPermission} onPointerDown={(event) => event.stopPropagation()}>
         <div><b>開啟重力感應</b><span>傾斜手機移動藥杯；亦可用手指拖動。</span><button type="button" disabled={orientationStatus === "requesting"} onClick={() => { void requestSensorFromPrompt(); }}>{orientationStatus === "requesting" ? "等候授權…" : "允許並開始"}</button><button type="button" onClick={() => { orientationPermissionAttemptedRef.current = true; setSensorPromptOpen(false); }}>直接開始</button></div>
       </div>}

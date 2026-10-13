@@ -1,20 +1,14 @@
-type SensorApi = { requestPermission?: () => Promise<PermissionState> };
+import { requestSensorAccess, rememberSensorAccess, type SensorAccess } from "./sensorAccess.ts";
 export type TiltStatus = "idle" | "requesting" | "waiting" | "active" | "denied" | "unavailable";
 
 // Called directly from a tap: Safari requires permission requests within that gesture.
-export async function startBalanceTilt(onReading: (value: number) => void, onStatus: (status: TiltStatus) => void): Promise<() => void> {
+export async function startBalanceTilt(onReading: (value: number) => void, onStatus: (status: TiltStatus) => void, existingAccess?: SensorAccess): Promise<() => void> {
   const noop = () => {};
   if (!window.isSecureContext) { onStatus("unavailable"); return noop; }
-  const orientation = window.DeviceOrientationEvent as unknown as SensorApi | undefined;
-  const motion = window.DeviceMotionEvent as unknown as SensorApi | undefined;
-  const ask = (api: SensorApi | undefined): Promise<boolean> => {
-    if (!api) return Promise.resolve(false);
-    try { return api.requestPermission ? api.requestPermission().then((value) => value === "granted", () => false) : Promise.resolve(true); }
-    catch { return Promise.resolve(false); }
-  };
-  onStatus("requesting");
-  const [allowOrientation, allowMotion] = await Promise.all([ask(orientation), ask(motion)]);
-  if (!allowOrientation && !allowMotion) { onStatus(orientation || motion ? "denied" : "unavailable"); return noop; }
+  if (!existingAccess) onStatus("requesting");
+  const access = existingAccess ?? await requestSensorAccess();
+  const { orientation: allowOrientation, motion: allowMotion } = access;
+  if (!allowOrientation && !allowMotion) { onStatus(access.reason === "denied" ? "denied" : "unavailable"); return noop; }
   onStatus("waiting");
   let lastOrientation = -Infinity;
   let lastReading = performance.now();
@@ -29,6 +23,7 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
   const orient = (event: DeviceOrientationEvent) => {
     if (event.gamma === null || !Number.isFinite(event.gamma) || event.beta === null || !Number.isFinite(event.beta)) return;
     lastOrientation = performance.now();
+    rememberSensorAccess({ orientation: true, motion: false });
     const a = angle();
     publish(event.gamma * Math.cos(a) + event.beta * Math.sin(a));
   };
@@ -36,6 +31,8 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
     if (performance.now() - lastOrientation < 1000) return;
     const gravity = event.accelerationIncludingGravity;
     if (typeof gravity?.x !== "number" || typeof gravity.y !== "number") return;
+    if (!Number.isFinite(gravity.x) || !Number.isFinite(gravity.y)) return;
+    rememberSensorAccess({ orientation: false, motion: true });
     const a = angle();
     publish((-gravity.x * Math.cos(a) + gravity.y * Math.sin(a)) * 5.8);
   };

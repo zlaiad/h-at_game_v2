@@ -89,9 +89,10 @@ test("keeps the ten Hong Kong scenes and local interactions", async () => {
   assert.match(games, /接到三粒過關/);
   assert.match(games, /DeviceOrientationEvent/);
   assert.match(games, /DeviceMotionEvent/);
-  assert.match(games, /OrientationEventApi\.requestPermission/);
-  assert.match(games, /MotionEventApi\.requestPermission/);
-  assert.match(games, /Promise\.allSettled\(permissionRequests\)/);
+  assert.match(games, /await requestSensorAccess\(\)/);
+  assert.match(games, /probeSensorAccess\(controller\.signal\)/);
+  assert.match(experience, /probeSensorAccess\(controller\.signal\)/);
+  assert.doesNotMatch(games, /\.requestPermission\(/);
   assert.match(games, /addEventListener\("deviceorientation", orientationListener\)/);
   assert.match(games, /addEventListener\("devicemotion", motionListener\)/);
   assert.match(games, /event\.accelerationIncludingGravity\?\.x/);

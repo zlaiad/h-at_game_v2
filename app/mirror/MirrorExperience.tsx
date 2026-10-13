@@ -5,6 +5,7 @@ import s from "./mirror.module.css";
 import { ClinicGame, MarketGame, MinibusGame, NightGame, PillGame, StairsGame } from "./HongKongGames";
 import { PROGRESS_KEY, readProgress, recordResult, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed, type Progress, type WalkingRhythm } from "./gameLogic";
 import { startBalanceTilt, type TiltStatus } from "./balanceTilt";
+import { probeSensorAccess, hasSensorAccess, type SensorAccess } from "./sensorAccess";
 
 type LevelId = "balance" | "medicine" | "minibus" | "crossing" | "market" | "clinic" | "stairs" | "scam" | "pills" | "night";
 type Screen = "home" | LevelId | "result" | "final";
@@ -87,6 +88,7 @@ function GameShell({ title, time, scene, onExit, children }: { title: string; ti
 
 function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
   const [started, setStarted] = useState(false);
+  const [checkingSensor, setCheckingSensor] = useState(true);
   const [tiltStatus, setTiltStatus] = useState<TiltStatus>("idle");
   const tilt = useRef(0);
   const filteredTilt = useRef(0);
@@ -100,22 +102,30 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
   const blackoutsRef = useRef(0);
   const done = useRef(false);
 
-  useEffect(() => {
-    return () => { sensorSession.current += 1; stopSensor.current?.(); };
-  }, []);
-
-  const start = async (withTilt: boolean) => {
+  const start = useCallback(async (withTilt: boolean, access?: SensorAccess) => {
     const session = ++sensorSession.current;
     if (withTilt) {
       const stop = await startBalanceTilt(
         (value) => { if (session === sensorSession.current) tilt.current = value; },
         (status) => { if (session === sensorSession.current) setTiltStatus(status); },
+        access,
       );
       if (session !== sensorSession.current) { stop(); return; }
       stopSensor.current = stop;
     }
     setStarted(true);
-  };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void probeSensorAccess(controller.signal).then((access) => {
+      if (controller.signal.aborted) return;
+      setCheckingSensor(false);
+      if (hasSensorAccess(access)) void start(true, access);
+      else if (access.reason !== "prompt") void start(false);
+    });
+    return () => { controller.abort(); sensorSession.current += 1; stopSensor.current?.(); };
+  }, [start]);
 
   useEffect(() => {
     if (!started) return;
@@ -146,7 +156,7 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
     <p className={s.brief}>傾斜手機抵消身體搖晃，亦可按左右穩住；盡量將光標留喺綠色區。</p>
     <section className={s.balanceScene}>
       <div className={s.balanceBackdrop} />
-      {!started && <div className={s.sensorPermission}><div><b>慢慢起身，企穩先</b><span>手機傾斜同身體抖動會一齊影響光標。</span><button disabled={tiltStatus === "requesting"} onClick={() => { void start(true); }}>{tiltStatus === "requesting" ? "等候授權…" : "允許感應並開始"}</button><button onClick={() => { void start(false); }}>用按鈕開始</button></div></div>}
+      {!started && <div className={s.sensorPermission}><div>{checkingSensor ? <b>準備感應中…</b> : <><b>慢慢起身，企穩先</b><span>手機傾斜同身體抖動會一齊影響光標。</span><button disabled={tiltStatus === "requesting"} onClick={() => { void start(true); }}>{tiltStatus === "requesting" ? "等候授權…" : "允許感應並開始"}</button><button onClick={() => { void start(false); }}>用按鈕開始</button></>}</div></div>}
       <div className={s.blackout} style={{ opacity: clamp((Math.abs(balance) - 0.55) * 1.8, 0, 0.82) }} />
       <div className={s.balanceInfo}><b>{Math.ceil(remaining)}</b><small>秒</small><span>眼前發黑 {blackouts} 次</span></div>
     </section>
