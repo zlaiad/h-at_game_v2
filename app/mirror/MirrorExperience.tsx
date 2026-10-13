@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "./mirror.module.css";
 import { ClinicGame, MarketGame, MinibusGame, NightGame, PillGame, StairsGame } from "./HongKongGames";
+import { PROGRESS_KEY, readProgress, recordResult, nextEyeStamina, type Progress } from "./gameLogic";
 
 type LevelId = "balance" | "medicine" | "minibus" | "crossing" | "market" | "clinic" | "stairs" | "scam" | "pills" | "night";
 type Screen = "home" | LevelId | "result" | "final";
@@ -41,11 +42,13 @@ function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk"
   return <img className={`${s.character} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="陳太" />;
 }
 
-function Home({ completed, choose }: { completed: LevelId[]; choose: (level: LevelId) => void }) {
+function Home({ progress, ready, storageAvailable, choose, restart }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void }) {
+  const experienced = Object.keys(progress).length;
+  const passed = Object.values(progress).filter((item) => item.passed).length;
   return <main className={`${s.phone} ${s.home}`}>
     <div className={s.homeFrame}>
       <div className={s.homeBackdrop} />
-      <div className={s.topBar}><span className={s.lifeCount}><i aria-hidden="true" /><strong>× 1</strong></span><b>香港生活體感</b><em>{completed.length} / 10</em></div>
+      <div className={s.topBar}><span className={s.lifeCount}><i aria-hidden="true" /><strong>× 1</strong></span><b>香港生活體感</b><em>已體驗 {experienced} / 10</em></div>
       <header className={s.brand}>
         <small>香港長者生活體驗</small>
         <h1>阿婆嘅一日</h1>
@@ -57,11 +60,14 @@ function Home({ completed, choose }: { completed: LevelId[]; choose: (level: Lev
         {LEVELS.map((level, index) => <button
           key={level.id}
           data-testid={`mirror-level-${level.id}`}
-          className={`${s.levelCard} ${s[`tone${index % 5 + 1}`]} ${completed.includes(level.id) ? s.cleared : ""}`}
+          className={`${s.levelCard} ${s[`tone${index % 5 + 1}`]} ${progress[level.id]?.passed ? s.cleared : ""}`}
+          disabled={!ready}
           onClick={() => choose(level.id)}
         >
-          <i>{level.icon}</i><span><small>{level.time}</small><strong>{level.title}</strong></span><b className={s.cardState}>{completed.includes(level.id) ? <i className={s.cardCheck} aria-label="已完成" /> : <DirectionGlyph direction="right" />}</b>
+          <i>{level.icon}</i><span><small>{level.time}{progress[level.id] ? ` · ${progress[level.id].passed ? "已過關" : "已體驗 · 可再試"}` : ""}</small><strong>{level.title}</strong></span><b className={s.cardState}>{progress[level.id]?.passed ? <i className={s.cardCheck} aria-label="已過關" /> : <DirectionGlyph direction="right" />}</b>
         </button>)}
+        <div className={s.progressSummary} aria-live="polite">已過關 {passed} / 10 · {storageAvailable ? "進度儲存喺呢部裝置" : "未能儲存，關閉頁面後進度會重設"}</div>
+        <button className={s.restartButton} disabled={!ready || experienced === 0} onClick={restart}>重新體驗</button>
       </section>
     </div>
   </main>;
@@ -138,15 +144,18 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
 function MedicineGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
   const [focusing, setFocusing] = useState(false);
   const [stamina, setStamina] = useState(100);
+  const staminaRef = useRef(100);
+  const focusingRef = useRef(false);
   const answered = useRef(false);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setStamina((value) => {
-      if (focusing) return Math.max(0, value - 2.2);
-      return Math.min(100, value + 0.75);
-    }), 80);
+    const timer = window.setInterval(() => {
+      staminaRef.current = nextEyeStamina(staminaRef.current, focusingRef.current);
+      setStamina(staminaRef.current);
+      if (staminaRef.current === 0) { focusingRef.current = false; setFocusing(false); }
+    }, 80);
     return () => window.clearInterval(timer);
-  }, [focusing]);
+  }, []);
 
   const answer = (correct: boolean) => {
     if (answered.current) return; answered.current = true;
@@ -158,8 +167,10 @@ function MedicineGame({ finish, exit }: { finish: (result: Debrief) => void; exi
   };
 
   const focusHandlers = {
-    onPointerDown: () => { if (stamina > 2) setFocusing(true); },
-    onPointerUp: () => setFocusing(false), onPointerCancel: () => setFocusing(false), onPointerLeave: () => setFocusing(false),
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => { event.currentTarget.setPointerCapture(event.pointerId); if (staminaRef.current > 2) { focusingRef.current = true; setFocusing(true); } },
+    onPointerUp: () => { focusingRef.current = false; setFocusing(false); },
+    onPointerCancel: () => { focusingRef.current = false; setFocusing(false); },
+    onLostPointerCapture: () => { focusingRef.current = false; setFocusing(false); },
   };
 
   return <GameShell title="睇清醫院藥袋" time="晨早 07:00" scene="medicineRoom" onExit={exit}>
@@ -174,7 +185,7 @@ function MedicineGame({ finish, exit }: { finish: (result: Debrief) => void; exi
     </section>
     <div className={s.meterLabel}><span>眼力</span><b>{Math.round(stamina)}</b></div>
     <div className={s.meter}><i style={{ width: `${stamina}%` }} /></div>
-    <button className={s.holdAction} disabled={stamina <= 0} {...focusHandlers}><i className={s.eyeGlyph} aria-hidden="true" /><span>按住 · 瞇眼睇清</span></button>
+    <button className={s.holdAction} {...focusHandlers}><i className={s.eyeGlyph} aria-hidden="true" /><span>{stamina <= 2 ? "抖一抖，眼力恢復中" : "按住 · 瞇眼睇清"}</span></button>
     <div className={s.question}><b>應該點樣食？</b><button onClick={() => answer(false)}>每日一次，每次兩粒</button><button onClick={() => answer(true)}>每日兩次，每次一粒</button><button onClick={() => answer(false)}>每日三次，每次半粒</button></div>
   </GameShell>;
 }
@@ -297,7 +308,7 @@ function ScamGame({ finish, exit }: { finish: (result: Debrief) => void; exit: (
 function Result({ level, result, completed, home, replay, next }: { level: LevelId; result: Debrief; completed: number; home: () => void; replay: () => void; next: () => void }) {
   const isLast = completed >= LEVELS.length;
   return <main className={`${s.phone} ${s.result}`}>
-    <div className={s.resultTop}><span>生活片段完成</span><b>{LEVELS.find((item) => item.id === level)?.title}</b></div>
+    <div className={s.resultTop}><span>{result.outcome === "failure" ? "已體驗 · 未過關" : "順利過關"}</span><b>{LEVELS.find((item) => item.id === level)?.title}</b></div>
     <h2>{result.title}</h2>
     <div className={s.resultScore}><b>{result.score}</b><span>分</span></div>
     <Character pose={result.outcome === "failure" ? "lose" : "win"} className={s.resultCharacter} />
@@ -310,27 +321,56 @@ function Result({ level, result, completed, home, replay, next }: { level: Level
   </main>;
 }
 
-function Final({ home }: { home: () => void }) {
+function Final({ home, restart, passed }: { home: () => void; restart: () => void; passed: number }) {
   return <main className={`${s.phone} ${s.final}`}>
     <div className={s.finalGlow} />
-    <h1>呢一日，完成喇</h1>
+    <h1>十段時光，體驗完喇</h1>
     <Character pose="win" className={s.finalCharacter} />
-    <p>你只玩咗十幾分鐘，<br />但身體限制同環境壓力，係好多長者每日都要處理嘅事。</p>
+    <p>已體驗 10 / 10 · 已過關 {passed} / 10<br />身體限制同環境壓力，係好多長者每日都要處理嘅事。</p>
     <section><b>由今日開始：</b><span>畀多幾秒，字放大一點，指示清楚一點；先問佢需要乜，而唔係催佢快啲。</span></section>
-    <button onClick={home}>再體驗一次</button>
+    <div className={s.finalActions}><button onClick={home}>返回主頁</button><button onClick={restart}>重新體驗</button></div>
   </main>;
 }
 
 export function MirrorExperience() {
   const [screen, setScreen] = useState<Screen>("home");
   const [level, setLevel] = useState<LevelId>("balance");
-  const [completed, setCompleted] = useState<LevelId[]>([]);
+  const [progress, setProgress] = useState<Progress>({});
+  const progressRef = useRef<Progress>({});
+  const [ready, setReady] = useState(false);
+  const [storageAvailable, setStorageAvailable] = useState(true);
+  const completed = LEVELS.filter((item) => progress[item.id]?.experienced).map((item) => item.id);
   const [result, setResult] = useState<Debrief | null>(null);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        const saved = readProgress(localStorage.getItem(PROGRESS_KEY), LEVELS.map((item) => item.id));
+        progressRef.current = saved;
+        setProgress(saved);
+      } catch { setStorageAvailable(false); }
+      setReady(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  const saveProgress = useCallback((value: Progress) => {
+    progressRef.current = value;
+    setProgress(value);
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ version: 1, levels: value })); setStorageAvailable(true); }
+    catch { setStorageAvailable(false); }
+  }, []);
+  const restart = () => {
+    if (!window.confirm("重新體驗會清除呢部裝置嘅遊戲進度。確定重新開始？")) return;
+    saveProgress({}); setResult(null); setLevel("balance"); setScreen("home");
+  };
 
   const choose = (next: LevelId) => { setLevel(next); setScreen(next); };
   const finish = useCallback((debrief: Debrief) => {
-    setResult({ ...debrief, score: Math.round(debrief.score) }); setCompleted((items) => items.includes(level) ? items : [...items, level]); setScreen("result");
-  }, [level]);
+    setResult({ ...debrief, score: Math.round(debrief.score) });
+    saveProgress(recordResult(progressRef.current, level, debrief.score, debrief.outcome === "failure"));
+    setScreen("result");
+  }, [level, saveProgress]);
   const home = () => setScreen("home");
   const next = () => {
     if (completed.length >= LEVELS.length) { setScreen("final"); return; }
@@ -339,7 +379,7 @@ export function MirrorExperience() {
     if (candidate) choose(candidate.id); else setScreen("final");
   };
 
-  if (screen === "home") return <Home completed={completed} choose={choose} />;
+  if (screen === "home") return <Home progress={progress} ready={ready} storageAvailable={storageAvailable} choose={choose} restart={restart} />;
   if (screen === "balance") return <BalanceGame finish={finish} exit={home} />;
   if (screen === "medicine") return <MedicineGame finish={finish} exit={home} />;
   if (screen === "minibus") return <MinibusGame finish={finish} exit={home} />;
@@ -350,6 +390,6 @@ export function MirrorExperience() {
   if (screen === "scam") return <ScamGame finish={finish} exit={home} />;
   if (screen === "pills") return <PillGame finish={finish} exit={home} />;
   if (screen === "night") return <NightGame finish={finish} exit={home} />;
-  if (screen === "final") return <Final home={() => { setCompleted([]); setScreen("home"); }} />;
+  if (screen === "final") return <Final home={home} restart={restart} passed={Object.values(progress).filter((item) => item.passed).length} />;
   return result ? <Result level={level} result={result} completed={completed.length} home={home} replay={() => choose(level)} next={next} /> : null;
 }

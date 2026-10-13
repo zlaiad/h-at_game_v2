@@ -83,7 +83,7 @@ test("keeps the ten Hong Kong scenes and local interactions", async () => {
   assert.match(games, /makeBlisterSequence/);
   assert.match(games, /const oneWay = 1250 - round \* 85/);
   assert.match(games, /velocityY \+= 720 \* delta/);
-  assert.match(games, /Math\.abs\(x - cupCenter\) <= 47/);
+  assert.match(games, /crossesCupRim\(previousPosition/);
   assert.match(games, /power < sweetSpot\.start/);
   assert.match(games, /傾斜或拖動藥杯/);
   assert.match(games, /接到三粒過關/);

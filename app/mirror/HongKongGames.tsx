@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import s from "./mirror.module.css";
+import { crossesCupRim } from "./gameLogic";
 
 export type HongKongDebrief = {
   score: number;
@@ -336,6 +337,7 @@ export function PillGame({ finish, exit }: Props) {
   const [message, setMessage] = useState("按住亮起嘅泡罩");
   const stageRef = useRef<HTMLElement>(null);
   const blisterRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const cupRef = useRef<HTMLDivElement>(null);
   const chargingRef = useRef(false);
   const chargeStartedRef = useRef(0);
   const forceRef = useRef(0);
@@ -479,6 +481,7 @@ export function PillGame({ finish, exit }: Props) {
     const loop = (now: number) => {
       const delta = Math.min((now - previous) / 1000, 0.035);
       previous = now;
+      const previousPosition = { x, y };
       velocityY += 720 * delta;
       x += velocityX * delta;
       y += velocityY * delta;
@@ -488,9 +491,12 @@ export function PillGame({ finish, exit }: Props) {
         velocityX *= -0.72;
       }
       setFlight({ x, y, angle });
-      const cupCenter = cupXRef.current / 100 * boardRect.width;
-      const cupTop = boardRect.height - 98;
-      if (velocityY > 0 && y >= cupTop && Math.abs(x - cupCenter) <= 47) { completeRound(true); return; }
+      const cupRect = cupRef.current?.getBoundingClientRect();
+      if (cupRect && crossesCupRim(previousPosition, { x, y }, {
+        x: cupRect.left - boardRect.left + cupRect.width / 2,
+        y: cupRect.top - boardRect.top,
+        halfWidth: cupRect.width / 2 - 6,
+      })) { completeRound(true); return; }
       if (y > boardRect.height - 10) { completeRound(false); return; }
       flightFrameRef.current = requestAnimationFrame(loop);
     };
@@ -713,7 +719,7 @@ export function PillGame({ finish, exit }: Props) {
     <p className={s.brief}>到綠色放手，接到三粒過關。</p>
     <section ref={stageRef} className={s.blisterStage} onPointerDown={startCup} onPointerMove={updateCup} onPointerUp={stopCup} onPointerCancel={stopCup}>
       {sensorPromptOpen && <div className={s.sensorPermission} onPointerDown={(event) => event.stopPropagation()}>
-        <div><b>開啟重力感應</b><span>傾斜手機移動藥杯</span><button type="button" onClick={() => { void requestSensorFromPrompt(); }}>允許並開始</button></div>
+        <div><b>開啟重力感應</b><span>傾斜手機移動藥杯；亦可用手指拖動。</span><button type="button" disabled={orientationStatus === "requesting"} onClick={() => { void requestSensorFromPrompt(); }}>{orientationStatus === "requesting" ? "等候授權…" : "允許並開始"}</button><button type="button" onClick={() => { orientationPermissionAttemptedRef.current = true; setSensorPromptOpen(false); }}>直接開始</button></div>
       </div>}
       <div className={s.blisterHud}><span>第 {round + 1} / {BLISTER_ROUNDS} 粒{weakPresses > 0 && <small> · 未壓出 {weakPresses}</small>}</span><b>接住 {caught}</b><i>跌咗 {missed}</i></div>
       <div className={s.forcePanel}>
@@ -742,7 +748,7 @@ export function PillGame({ finish, exit }: Props) {
       </div>
       <div className={s.blisterMessage} aria-live="polite">{message}</div>
       {flight && <i className={s.flyingPill} style={{ left: flight.x, top: flight.y, transform: `translate(-50%,-50%) rotate(${flight.angle}deg)` }} />}
-      <div className={`${s.movingMedicineCup} ${stage === "catch" ? s.cupReady : ""}`} style={{ left: `${cupX}%` }}><span>藥杯</span></div>
+      <div ref={cupRef} className={`${s.movingMedicineCup} ${stage === "catch" ? s.cupReady : ""}`} style={{ left: `${cupX}%` }}><span>藥杯</span></div>
       <div className={s.cupTrack}><i /></div>
       <span className={s.sensorBadge} data-status={orientationStatus} aria-live="polite">{orientationHint}</span>
       <small className={s.blisterFootnote}>實際服藥請依照藥物標籤及醫護指示</small>
