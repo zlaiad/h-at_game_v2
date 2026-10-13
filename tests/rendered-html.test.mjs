@@ -24,6 +24,7 @@ async function assertMirrorPage(pathname) {
   assert.match(html, /起身企穩/);
   assert.match(html, /總積分/);
   assert.doesNotMatch(html, /查看積分|各關積分/);
+  assert.doesNotMatch(html, /唔係做唔到，只係每一步都更費力|進度儲存喺呢部裝置/);
   assert.match(html, /睇清醫院藥袋/);
   assert.match(html, /截綠色小巴/);
   assert.match(html, /安全島分段過路/);

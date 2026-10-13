@@ -48,7 +48,6 @@ function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk"
 
 function Home({ progress, ready, storageAvailable, choose, restart }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void }) {
   const experienced = Object.keys(progress).length;
-  const passed = Object.values(progress).filter((item) => item.passed).length;
   return <main className={`${s.phone} ${s.home}`}>
     <div className={s.homeFrame}>
       <div className={s.homeBackdrop} />
@@ -56,12 +55,11 @@ function Home({ progress, ready, storageAvailable, choose, restart }: { progress
       <header className={s.brand}>
         <small>香港長者生活體驗</small>
         <h1>阿婆嘅一日</h1>
-        <p>唔係做唔到，只係每一步都更費力。</p>
       </header>
       <Character className={s.homeCharacter} />
       <section className={s.menu}>
         <div className={s.menuLabel}>十段香港生活時光</div>
-        <div className={s.totalScoreDisplay}>總積分 <strong>{ready ? totalScore(progress, LEVEL_IDS) : "—"}</strong><small> / {MAX_TOTAL_SCORE}</small></div>
+        <div className={s.totalScoreDisplay}><span>總積分</span><strong>{ready ? totalScore(progress, LEVEL_IDS) : "—"}</strong></div>
         {LEVELS.map((level, index) => <button
           key={level.id}
           data-testid={`mirror-level-${level.id}`}
@@ -71,7 +69,7 @@ function Home({ progress, ready, storageAvailable, choose, restart }: { progress
         >
           <i>{level.icon}</i><span><small>{level.time}{progress[level.id] ? ` · ${progress[level.id].passed ? "已過關" : "已體驗 · 可再試"}` : ""}</small><strong>{level.title}</strong></span><b className={s.cardState}>{progress[level.id]?.passed ? <i className={s.cardCheck} aria-label="已過關" /> : <DirectionGlyph direction="right" />}</b>
         </button>)}
-        <div className={s.progressSummary} aria-live="polite">已過關 {passed} / 10 · {storageAvailable ? "進度儲存喺呢部裝置" : "未能儲存，關閉頁面後進度會重設"}</div>
+        {!storageAvailable && <div className={s.progressSummary} role="alert">未能儲存，關閉頁面後進度會重設</div>}
         <button className={s.restartButton} disabled={!ready || experienced === 0} onClick={restart}>重新體驗</button>
       </section>
     </div>
