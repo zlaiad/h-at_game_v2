@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "./mirror.module.css";
 import { ClinicGame, MarketGame, MinibusGame, NightGame, PillGame, StairsGame } from "./HongKongGames";
-import { PROGRESS_KEY, readProgress, recordResult, nextEyeStamina, type Progress } from "./gameLogic";
+import { PROGRESS_KEY, readProgress, recordResult, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed, type Progress, type WalkingRhythm } from "./gameLogic";
+import { startBalanceTilt, type TiltStatus } from "./balanceTilt";
 
 type LevelId = "balance" | "medicine" | "minibus" | "crossing" | "market" | "clinic" | "stairs" | "scam" | "pills" | "night";
 type Screen = "home" | LevelId | "result" | "final";
@@ -85,6 +86,12 @@ function GameShell({ title, time, scene, onExit, children }: { title: string; ti
 }
 
 function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit: () => void }) {
+  const [started, setStarted] = useState(false);
+  const [tiltStatus, setTiltStatus] = useState<TiltStatus>("idle");
+  const tilt = useRef(0);
+  const filteredTilt = useRef(0);
+  const sensorSession = useRef(0);
+  const stopSensor = useRef<(() => void) | null>(null);
   const [balance, setBalance] = useState(0);
   const [remaining, setRemaining] = useState(15);
   const [blackouts, setBlackouts] = useState(0);
@@ -94,11 +101,30 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
   const done = useRef(false);
 
   useEffect(() => {
+    return () => { sensorSession.current += 1; stopSensor.current?.(); };
+  }, []);
+
+  const start = async (withTilt: boolean) => {
+    const session = ++sensorSession.current;
+    if (withTilt) {
+      const stop = await startBalanceTilt(
+        (value) => { if (session === sensorSession.current) tilt.current = value; },
+        (status) => { if (session === sensorSession.current) setTiltStatus(status); },
+      );
+      if (session !== sensorSession.current) { stop(); return; }
+      stopSensor.current = stop;
+    }
+    setStarted(true);
+  };
+
+  useEffect(() => {
+    if (!started) return;
     let frame = 0; let previous = performance.now(); let elapsed = 0;
     const loop = (now: number) => {
+      if (document.hidden) { control.current = 0; previous = now; frame = requestAnimationFrame(loop); return; }
       const delta = Math.min((now - previous) / 1000, 0.08); previous = now; elapsed += delta;
-      const drift = Math.sin(elapsed * 2.3) * 0.34 + Math.sin(elapsed * 4.9 + 1.2) * 0.18;
-      balanceRef.current += (drift + control.current * 1.15) * delta;
+      filteredTilt.current += (tilt.current - filteredTilt.current) * (1 - Math.exp(-delta * 9));
+      balanceRef.current += balanceVelocity(elapsed, filteredTilt.current, control.current) * delta;
       if (Math.abs(balanceRef.current) > 1.02) {
         blackoutsRef.current += 1; setBlackouts(blackoutsRef.current); balanceRef.current *= -0.38;
       }
@@ -114,27 +140,33 @@ function BalanceGame({ finish, exit }: { finish: (result: Debrief) => void; exit
     };
     frame = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(frame);
-  }, [finish]);
+  }, [finish, started]);
 
   return <GameShell title="起身企穩" time="清晨 06:10" scene="bedroom" onExit={exit}>
-    <p className={s.brief}>按住左右兩邊，抵消身體搖晃；光球離開綠色區，眼前就會一黑。</p>
+    <p className={s.brief}>傾斜手機抵消身體搖晃，亦可按左右穩住；盡量將光標留喺綠色區。</p>
     <section className={s.balanceScene}>
       <div className={s.balanceBackdrop} />
+      {!started && <div className={s.sensorPermission}><div><b>慢慢起身，企穩先</b><span>手機傾斜同身體抖動會一齊影響光標。</span><button disabled={tiltStatus === "requesting"} onClick={() => { void start(true); }}>{tiltStatus === "requesting" ? "等候授權…" : "允許感應並開始"}</button><button onClick={() => { void start(false); }}>用按鈕開始</button></div></div>}
       <div className={s.blackout} style={{ opacity: clamp((Math.abs(balance) - 0.55) * 1.8, 0, 0.82) }} />
       <div className={s.balanceInfo}><b>{Math.ceil(remaining)}</b><small>秒</small><span>眼前發黑 {blackouts} 次</span></div>
     </section>
+    <div className={s.balanceSensorState} role="status">{!started ? "準備好先開始" : tiltStatus === "active" ? "傾斜感應已開 · 左右按鈕亦可用" : tiltStatus === "waiting" ? "等候感應訊號 · 可先用左右按鈕" : "按左右按鈕穩住身體"}</div>
     <div className={s.balanceTrack}><i /><b style={{ left: `${50 + balance * 45}%` }} /></div>
     <div className={s.dualButtons}>
       <button
+        disabled={!started}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); control.current = -1; }}
         onPointerUp={() => { control.current = 0; }}
         onPointerCancel={() => { control.current = 0; }}
+        onLostPointerCapture={() => { control.current = 0; }}
         onPointerLeave={() => { control.current = 0; }}
       ><DirectionGlyph direction="left" /><span>向左穩住</span></button>
       <button
+        disabled={!started}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); control.current = 1; }}
         onPointerUp={() => { control.current = 0; }}
         onPointerCancel={() => { control.current = 0; }}
+        onLostPointerCapture={() => { control.current = 0; }}
         onPointerLeave={() => { control.current = 0; }}
       ><span>向右穩住</span><DirectionGlyph direction="right" /></button>
     </div>
@@ -195,7 +227,9 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
   const [stamina, setStamina] = useState(100);
   const [green, setGreen] = useState(true);
   const [seconds, setSeconds] = useState(8);
-  const holding = useRef(false);
+  const rhythm = useRef<WalkingRhythm>({ lastTap: -Infinity, interval: 500 });
+  const [walking, setWalking] = useState(false);
+  const greenRef = useRef(true);
   const progressRef = useRef(0);
   const staminaRef = useRef(100);
   const done = useRef(false);
@@ -203,20 +237,24 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
   useEffect(() => {
     let frame = 0; let previous = performance.now(); let cycleElapsed = 0;
     const loop = (now: number) => {
+      if (document.hidden) { rhythm.current.lastTap = -Infinity; previous = now; frame = requestAnimationFrame(loop); return; }
       const delta = Math.min((now - previous) / 1000, 0.08); previous = now; cycleElapsed += delta;
       const greenTime = 8;
       const cycle = cycleElapsed % (greenTime + 5); const isGreen = cycle < greenTime; setGreen(isGreen); setSeconds(Math.ceil(isGreen ? greenTime - cycle : greenTime + 5 - cycle));
+      greenRef.current = isGreen;
       const safe = progressRef.current <= 2 || (progressRef.current >= 46 && progressRef.current <= 54) || progressRef.current >= 98;
       if (!isGreen && !safe && !done.current) {
         done.current = true;
         finish({ score: 35, title: "紅燈喇，仲喺車路中間", observation: "長者步速較慢，出發時機同途中要唔要喺安全島停低，都需要同時判斷；就算已經盡力，亦可能趕唔切燈號。", voice: "「我真係已經行得好快……」", action: "綠燈亮起先出發；到安全島要再睇清剩餘時間，唔夠時間就停低等下一輪。", outcome: "failure" });
         return;
       }
-      if (holding.current) {
-        const speed = staminaRef.current > 35 ? 6.3 : 4.6;
+      const speed = isGreen ? walkingSpeed(rhythm.current, now, staminaRef.current) : 0;
+      setWalking(speed > 0);
+      if (speed > 0) {
         progressRef.current = Math.min(100, progressRef.current + speed * delta);
-        staminaRef.current = Math.max(0, staminaRef.current - 8 * delta);
+        staminaRef.current = Math.max(0, staminaRef.current - 6 * (speed / 6.3) * delta);
       } else staminaRef.current = Math.min(100, staminaRef.current + 5 * delta);
+      if (!isGreen) rhythm.current.lastTap = -Infinity;
       setProgress(progressRef.current); setStamina(staminaRef.current);
       if (progressRef.current >= 100 && !done.current) {
         done.current = true;
@@ -229,18 +267,9 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
     return () => cancelAnimationFrame(frame);
   }, [finish]);
 
-  const stopWalking = (event?: React.PointerEvent<HTMLButtonElement>) => {
-    holding.current = false;
-    if (event?.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-  const holdHandlers = {
-    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
-      event.currentTarget.setPointerCapture(event.pointerId);
-      holding.current = true;
-    },
-    onPointerUp: stopWalking,
-    onPointerCancel: stopWalking,
-    onLostPointerCapture: () => { holding.current = false; },
+  const tapWalk = () => {
+    if (done.current || !greenRef.current) return;
+    rhythm.current = registerWalkingTap(rhythm.current, performance.now());
   };
   const atIsland = progress >= 46 && progress <= 54;
   const phaseMessage = progress < 46
@@ -251,7 +280,7 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
   const phaseName = atIsland ? "island" : progress < 46 ? "first" : "second";
 
   return <GameShell title="安全島分段過路" time="上午 09:30" scene="roadRoom" onExit={exit}>
-    <p className={s.brief}>自己留意燈號同倒數，按住前進、放手停低。到安全島可以繼續，亦可以自行決定等下一輪綠燈。</p>
+    <p className={s.brief}>連續撳掣行路，撳快少少會行快少少，唔撳就停低。留意燈號，必要時喺安全島抖一抖。</p>
     <section className={s.roadStage}>
       <div className={s.signal} data-green={green}><b>{seconds}</b><small>{green ? "綠燈" : "紅燈"}</small></div>
       <div className={s.safeIsland}><span>安全島</span></div>
@@ -260,7 +289,7 @@ function CrossingGame({ finish, exit }: { finish: (result: Debrief) => void; exi
     <div className={s.crossingPhase} data-phase={phaseName}>{phaseMessage}</div>
     <div className={s.meterLabel}><span>腿力</span><b>{Math.round(stamina)}</b></div>
     <div className={`${s.meter} ${s.staminaMeter}`}><i style={{ transform: `scaleX(${clamp(stamina / 100, 0, 1)})` }} /></div>
-    <button className={s.holdAction} {...holdHandlers}><span>按住前進</span><DirectionGlyph direction="right" /></button>
+    <button className={s.holdAction} disabled={!green} onClick={tapWalk} onKeyDown={(event) => { if (event.repeat) event.preventDefault(); }}><span>{!green ? "紅燈 · 等一等" : walking ? "繼續撳 · 穩住步速" : "連續撳 · 向前行"}</span><DirectionGlyph direction="right" /></button>
   </GameShell>;
 }
 

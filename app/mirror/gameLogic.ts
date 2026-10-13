@@ -32,3 +32,25 @@ export function crossesCupRim(previous: { x: number; y: number }, next: { x: num
   const crossingX = previous.x + (next.x - previous.x) * fraction;
   return Math.abs(crossingX - cup.x) <= cup.halfWidth;
 }
+
+export function balanceVelocity(elapsed: number, tilt: number, touch: number): number {
+  const sway = Math.sin(elapsed * 2.3) * 0.58 + Math.sin(elapsed * 4.9 + 1.2) * 0.26 + Math.sin(elapsed * 11.7) * 0.07;
+  return sway + Math.max(-1, Math.min(1, tilt)) * 0.9 + touch * 1.15;
+}
+
+export type WalkingRhythm = { lastTap: number; interval: number };
+export function registerWalkingTap(rhythm: WalkingRhythm, now: number): WalkingRhythm {
+  const gap = now - rhythm.lastTap;
+  // Reject repeated/simultaneous input; never bank movement for later.
+  if (gap < 80) return rhythm;
+  return { lastTap: now, interval: gap > 900 ? 500 : rhythm.interval * 0.4 + gap * 0.6 };
+}
+
+export function walkingSpeed(rhythm: WalkingRhythm, now: number, stamina: number): number {
+  const age = now - rhythm.lastTap;
+  if (age < 0 || age >= 650) return 0;
+  const cadence = 1000 / Math.max(80, rhythm.interval);
+  const multiplier = 0.9 + 0.25 * Math.max(0, Math.min(1, (cadence - 1.5) / 2.5));
+  const release = age <= 500 ? 1 : (650 - age) / 150;
+  return (stamina > 35 ? 6.3 : 4.6) * multiplier * release;
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readProgress, recordResult, crossesCupRim, nextEyeStamina } from "../app/mirror/gameLogic.ts";
+import { readProgress, recordResult, crossesCupRim, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed } from "../app/mirror/gameLogic.ts";
 
 test("failed attempts count as experienced, never passed; later failures keep prior success", () => {
   const failed = recordResult({}, "pills", 40.2, true);
@@ -37,4 +37,53 @@ test("pill must cross the rim downwards, within the cup opening", () => {
   assert.equal(crossesCupRim({ x: 50, y: 110 }, { x: 50, y: 120 }, cup), false);
   assert.equal(crossesCupRim({ x: 50, y: 110 }, { x: 50, y: 90 }, cup), false);
   assert.equal(crossesCupRim({ x: 0, y: 50 }, { x: 100, y: 150 }, cup), true);
+});
+
+test("balance adds tilt and touch to the existing independent body sway", () => {
+  const sway = balanceVelocity(1.3, 0, 0);
+  assert.notEqual(sway, 0);
+  assert.ok(Math.abs(balanceVelocity(1.3, 0.5, -1) - (sway + 0.45 - 1.15)) < 1e-12);
+  assert.equal(balanceVelocity(1.3, 100, 0), balanceVelocity(1.3, 1, 0));
+  assert.ok(balanceVelocity(1.3, -1, 0) < sway);
+});
+
+test("tapping faster increases speed but never exceeds 115% of the old walking speed", () => {
+  const regular = walkingSpeed({ lastTap: 1000, interval: 500 }, 1100, 100);
+  const fast = walkingSpeed({ lastTap: 1000, interval: 250 }, 1100, 100);
+  assert.ok(fast > regular);
+  assert.equal(fast, 6.3 * 1.15);
+  assert.equal(walkingSpeed({ lastTap: 1000, interval: 1 }, 1100, 100), fast);
+  assert.equal(walkingSpeed({ lastTap: 1000, interval: 1 }, 1100, 20), 4.6 * 1.15);
+});
+
+test("one click or a long hold cannot keep walking; extra taps never queue up", () => {
+  let rhythm = registerWalkingTap({ lastTap: -Infinity, interval: 500 }, 0);
+  assert.ok(walkingSpeed(rhythm, 0, 100) > 0);
+  assert.ok(walkingSpeed(rhythm, 600, 100) < walkingSpeed(rhythm, 100, 100));
+  assert.equal(walkingSpeed(rhythm, 650, 100), 0);
+  assert.equal(registerWalkingTap(rhythm, 10), rhythm);
+  for (let time = 80; time <= 800; time += 80) rhythm = registerWalkingTap(rhythm, time);
+  assert.equal(walkingSpeed(rhythm, 1450, 100), 0);
+  assert.equal(registerWalkingTap(rhythm, 3000).interval, 500);
+});
+
+test("steady taps can reach the island, rest, and cross the second half", () => {
+  let progress = 0, stamina = 100, rhythm = { lastTap: -Infinity, interval: 500 };
+  let nextTap = 0;
+  for (let time = 0; time < 21000; time += 10) {
+    const green = time % 13000 < 8000;
+    if (green && (time < 8000 ? progress < 47 : true) && time >= nextTap) {
+      rhythm = registerWalkingTap(rhythm, time);
+      nextTap = time + 330;
+    }
+    if (!green) {
+      assert.ok(progress >= 46 && progress <= 54, `unsafe position ${progress}`);
+      rhythm.lastTap = -Infinity;
+    }
+    const speed = green ? walkingSpeed(rhythm, time, stamina) : 0;
+    progress += speed * 0.01;
+    stamina = speed > 0 ? Math.max(0, stamina - 6 * speed / 6.3 * 0.01) : Math.min(100, stamina + 0.05);
+    if (progress >= 100) break;
+  }
+  assert.ok(progress >= 100, `could not finish: ${progress}`);
 });
