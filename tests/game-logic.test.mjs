@@ -1,6 +1,33 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readProgress, recordResult, crossesCupRim, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed } from "../app/mirror/gameLogic.ts";
+import { readProgress, recordResult, totalScore, crossesCupRim, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed } from "../app/mirror/gameLogic.ts";
+
+test("total score sums each level's best score, including attempted failures, never replay attempts", () => {
+  const ids = ["balance", "pills", "night"];
+  assert.equal(totalScore({}, ids), 0);
+  let progress = recordResult({}, "balance", 85.7, false);
+  progress = recordResult(progress, "pills", 35, true);
+  assert.equal(totalScore(progress, ids), 121);
+  progress = recordResult(progress, "balance", 70, false);
+  assert.equal(totalScore(progress, ids), 121);
+  progress = recordResult(progress, "pills", 80, false);
+  assert.equal(totalScore(progress, ids), 166);
+  const restored = readProgress(JSON.stringify({ version: 1, levels: progress }), ids);
+  assert.equal(totalScore(restored, ids), 166);
+  assert.equal(totalScore(readProgress('{"version":1,"levels":{}}', ids), ids), 0);
+});
+
+test("ten-level total is an integer bounded to 1000; unknown or unplayed levels do not count", () => {
+  const ids = Array.from({ length: 10 }, (_, i) => `level-${i}`);
+  let progress = {};
+  for (const id of ids) progress = recordResult(progress, id, 150, false);
+  progress.extra = { experienced: true, passed: true, bestScore: 100 };
+  assert.equal(totalScore(progress, [...ids, ids[0]]), 1000);
+  progress[ids[0]] = { experienced: false, passed: false, bestScore: 100 };
+  assert.equal(totalScore(progress, ids), 900);
+  assert.equal(recordResult({}, "bad", NaN, true).bad.bestScore, 0);
+  assert.equal(recordResult({}, "bad", -25, true).bad.bestScore, 0);
+});
 
 test("failed attempts count as experienced, never passed; later failures keep prior success", () => {
   const failed = recordResult({}, "pills", 40.2, true);

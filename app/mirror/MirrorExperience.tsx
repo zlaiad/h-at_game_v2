@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import s from "./mirror.module.css";
 import { ClinicGame, MarketGame, MinibusGame, NightGame, PillGame, StairsGame } from "./HongKongGames";
-import { PROGRESS_KEY, readProgress, recordResult, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed, type Progress, type WalkingRhythm } from "./gameLogic";
+import { PROGRESS_KEY, readProgress, recordResult, totalScore, nextEyeStamina, balanceVelocity, registerWalkingTap, walkingSpeed, type Progress, type WalkingRhythm } from "./gameLogic";
 import { startBalanceTilt, type TiltStatus } from "./balanceTilt";
 import { probeSensorAccess, hasSensorAccess, type SensorAccess } from "./sensorAccess";
 
@@ -31,6 +31,8 @@ const LEVELS: Array<{ id: LevelId; time: string; icon: string; title: string }> 
   { id: "pills", time: "晚上", icon: "丸", title: "按時食降壓藥" },
   { id: "night", time: "深夜", icon: "夜", title: "摸黑去洗手間" },
 ];
+const LEVEL_IDS = LEVELS.map((level) => level.id);
+const MAX_TOTAL_SCORE = LEVELS.length * 100;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
@@ -44,7 +46,7 @@ function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk"
   return <img className={`${s.character} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="陳太" />;
 }
 
-function Home({ progress, ready, storageAvailable, choose, restart }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void }) {
+function Home({ progress, ready, storageAvailable, choose, restart, summary }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void; summary: () => void }) {
   const experienced = Object.keys(progress).length;
   const passed = Object.values(progress).filter((item) => item.passed).length;
   return <main className={`${s.phone} ${s.home}`}>
@@ -59,6 +61,7 @@ function Home({ progress, ready, storageAvailable, choose, restart }: { progress
       <Character className={s.homeCharacter} />
       <section className={s.menu}>
         <div className={s.menuLabel}>十段香港生活時光</div>
+        <button className={s.totalScoreEntry} disabled={!ready} onClick={summary}><span>總積分 <strong>{totalScore(progress, LEVEL_IDS)}</strong><small> / {MAX_TOTAL_SCORE}</small></span><b>查看積分 <DirectionGlyph direction="right" /></b></button>
         {LEVELS.map((level, index) => <button
           key={level.id}
           data-testid={`mirror-level-${level.id}`}
@@ -356,16 +359,22 @@ function Result({ level, result, completed, home, replay, next }: { level: Level
       <blockquote>{result.voice}</blockquote>
       <div><b>今日可以做：</b>{result.action}</div>
     </section>
-    <div className={s.resultActions}><button onClick={replay}>再玩一次</button><button onClick={home}>返回主頁</button><button className={s.nextButton} onClick={next}>{isLast ? "完成一日" : "下一段時光"}</button></div>
+    <div className={s.resultActions}><button onClick={replay}>再玩一次</button><button onClick={home}>返回主頁</button><button className={s.nextButton} onClick={next}>{isLast ? "查看總積分" : "下一段時光"}</button></div>
   </main>;
 }
 
-function Final({ home, restart, passed }: { home: () => void; restart: () => void; passed: number }) {
-  return <main className={`${s.phone} ${s.final}`}>
-    <div className={s.finalGlow} />
-    <h1>十段時光，體驗完喇</h1>
-    <Character pose="win" className={s.finalCharacter} />
-    <p>已體驗 10 / 10 · 已過關 {passed} / 10<br />身體限制同環境壓力，係好多長者每日都要處理嘅事。</p>
+function Final({ home, restart, progress }: { home: () => void; restart: () => void; progress: Progress }) {
+  const experienced = LEVEL_IDS.filter((id) => progress[id]?.experienced).length;
+  const passed = LEVEL_IDS.filter((id) => progress[id]?.passed).length;
+  const complete = experienced === LEVELS.length;
+  return <main className={`${s.phone} ${s.final} ${s.finalSummary}`}>
+    <header><small>阿婆嘅一日</small><h1>{complete ? "一日體驗總結" : "我的積分"}</h1><Character pose={complete ? "win" : "stand"} className={s.scoreCharacter} /></header>
+    <div className={s.totalScorePanel} aria-label={`總積分 ${totalScore(progress, LEVEL_IDS)}，滿分 ${MAX_TOTAL_SCORE}`}>
+      <span>總積分</span><strong data-testid="total-score">{totalScore(progress, LEVEL_IDS)}</strong><small>滿分 {MAX_TOTAL_SCORE} 分</small>
+    </div>
+    <p>已體驗 {experienced} / {LEVELS.length} · 已過關 {passed} / {LEVELS.length}</p>
+    <div className={s.scoreRules}>每關取最高分，重玩唔會重複累加。<br />{complete ? "可向活動工作人員出示此頁核對積分。" : "仲有關卡未體驗，可以繼續挑戰。"}</div>
+    <details className={s.scoreDetails}><summary>各關積分</summary><ol>{LEVELS.map((item) => <li key={item.id}><span>{item.title}</span><b>{progress[item.id]?.experienced ? `${progress[item.id].bestScore} 分` : "未體驗"}</b></li>)}</ol></details>
     <section><b>由今日開始：</b><span>畀多幾秒，字放大一點，指示清楚一點；先問佢需要乜，而唔係催佢快啲。</span></section>
     <div className={s.finalActions}><button onClick={home}>返回主頁</button><button onClick={restart}>重新體驗</button></div>
   </main>;
@@ -400,7 +409,7 @@ export function MirrorExperience() {
     catch { setStorageAvailable(false); }
   }, []);
   const restart = () => {
-    if (!window.confirm("重新體驗會清除呢部裝置嘅遊戲進度。確定重新開始？")) return;
+    if (!window.confirm("重新體驗會清除呢部裝置嘅遊戲進度同總積分。如需向工作人員出示積分，請先完成核對。確定重新開始？")) return;
     saveProgress({}); setResult(null); setLevel("balance"); setScreen("home");
   };
 
@@ -418,7 +427,7 @@ export function MirrorExperience() {
     if (candidate) choose(candidate.id); else setScreen("final");
   };
 
-  if (screen === "home") return <Home progress={progress} ready={ready} storageAvailable={storageAvailable} choose={choose} restart={restart} />;
+  if (screen === "home") return <Home progress={progress} ready={ready} storageAvailable={storageAvailable} choose={choose} restart={restart} summary={() => setScreen("final")} />;
   if (screen === "balance") return <BalanceGame finish={finish} exit={home} />;
   if (screen === "medicine") return <MedicineGame finish={finish} exit={home} />;
   if (screen === "minibus") return <MinibusGame finish={finish} exit={home} />;
@@ -429,6 +438,6 @@ export function MirrorExperience() {
   if (screen === "scam") return <ScamGame finish={finish} exit={home} />;
   if (screen === "pills") return <PillGame finish={finish} exit={home} />;
   if (screen === "night") return <NightGame finish={finish} exit={home} />;
-  if (screen === "final") return <Final home={home} restart={restart} passed={Object.values(progress).filter((item) => item.passed).length} />;
+  if (screen === "final") return <Final home={home} restart={restart} progress={progress} />;
   return result ? <Result level={level} result={result} completed={completed.length} home={home} replay={() => choose(level)} next={next} /> : null;
 }

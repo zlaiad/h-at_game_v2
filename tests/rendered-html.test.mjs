@@ -22,6 +22,8 @@ async function assertMirrorPage(pathname) {
   assert.match(html, /<title>阿婆嘅一日 · 體感篇<\/title>/);
   assert.match(html, /香港生活體感/);
   assert.match(html, /起身企穩/);
+  assert.match(html, /總積分/);
+  assert.match(html, /查看積分/);
   assert.match(html, /睇清醫院藥袋/);
   assert.match(html, /截綠色小巴/);
   assert.match(html, /安全島分段過路/);

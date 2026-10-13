@@ -1,6 +1,11 @@
 export const PROGRESS_KEY = "apo-life-progress-v1";
 export type LevelRecord = { experienced: boolean; passed: boolean; bestScore: number };
 export type Progress = Record<string, LevelRecord>;
+const normalizedScore = (value: number) => Number.isFinite(value) ? Math.round(Math.max(0, Math.min(100, value))) : 0;
+
+export function totalScore(progress: Progress, levelIds: readonly string[]): number {
+  return [...new Set(levelIds)].reduce((sum, id) => sum + (progress[id]?.experienced ? normalizedScore(progress[id].bestScore) : 0), 0);
+}
 
 export function readProgress(raw: string | null, levelIds: readonly string[]): Progress {
   try {
@@ -18,7 +23,7 @@ export function readProgress(raw: string | null, levelIds: readonly string[]): P
 }
 
 export function recordResult(progress: Progress, id: string, score: number, failed: boolean): Progress {
-  return { ...progress, [id]: { experienced: true, passed: Boolean(progress[id]?.passed) || !failed, bestScore: Math.max(progress[id]?.bestScore ?? 0, Math.round(score)) } };
+  return { ...progress, [id]: { experienced: true, passed: Boolean(progress[id]?.passed) || !failed, bestScore: Math.max(normalizedScore(progress[id]?.bestScore ?? 0), normalizedScore(score)) } };
 }
 
 export function nextEyeStamina(value: number, focusing: boolean): number {
