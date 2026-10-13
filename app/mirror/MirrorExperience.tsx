@@ -46,7 +46,7 @@ function Character({ pose = "stand", className = "" }: { pose?: "stand" | "walk"
   return <img className={`${s.character} ${className}`} src={`/pixel/apo-coarse-${pose}.png`} alt="陳太" />;
 }
 
-function Home({ progress, ready, storageAvailable, choose, restart, summary }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void; summary: () => void }) {
+function Home({ progress, ready, storageAvailable, choose, restart }: { progress: Progress; ready: boolean; storageAvailable: boolean; choose: (level: LevelId) => void; restart: () => void }) {
   const experienced = Object.keys(progress).length;
   const passed = Object.values(progress).filter((item) => item.passed).length;
   return <main className={`${s.phone} ${s.home}`}>
@@ -61,7 +61,7 @@ function Home({ progress, ready, storageAvailable, choose, restart, summary }: {
       <Character className={s.homeCharacter} />
       <section className={s.menu}>
         <div className={s.menuLabel}>十段香港生活時光</div>
-        <button className={s.totalScoreEntry} disabled={!ready} onClick={summary}><span>總積分 <strong>{totalScore(progress, LEVEL_IDS)}</strong><small> / {MAX_TOTAL_SCORE}</small></span><b>查看積分 <DirectionGlyph direction="right" /></b></button>
+        <div className={s.totalScoreDisplay}>總積分 <strong>{ready ? totalScore(progress, LEVEL_IDS) : "—"}</strong><small> / {MAX_TOTAL_SCORE}</small></div>
         {LEVELS.map((level, index) => <button
           key={level.id}
           data-testid={`mirror-level-${level.id}`}
@@ -359,7 +359,7 @@ function Result({ level, result, completed, home, replay, next }: { level: Level
       <blockquote>{result.voice}</blockquote>
       <div><b>今日可以做：</b>{result.action}</div>
     </section>
-    <div className={s.resultActions}><button onClick={replay}>再玩一次</button><button onClick={home}>返回主頁</button><button className={s.nextButton} onClick={next}>{isLast ? "查看總積分" : "下一段時光"}</button></div>
+    <div className={s.resultActions}><button onClick={replay}>再玩一次</button><button onClick={home}>返回主頁</button><button className={s.nextButton} onClick={next}>{isLast ? "完成一日" : "下一段時光"}</button></div>
   </main>;
 }
 
@@ -368,13 +368,11 @@ function Final({ home, restart, progress }: { home: () => void; restart: () => v
   const passed = LEVEL_IDS.filter((id) => progress[id]?.passed).length;
   const complete = experienced === LEVELS.length;
   return <main className={`${s.phone} ${s.final} ${s.finalSummary}`}>
-    <header><small>阿婆嘅一日</small><h1>{complete ? "一日體驗總結" : "我的積分"}</h1><Character pose={complete ? "win" : "stand"} className={s.scoreCharacter} /></header>
+    <header><small>阿婆嘅一日</small><h1>一日體驗總結</h1><Character pose={complete ? "win" : "stand"} className={s.scoreCharacter} /></header>
     <div className={s.totalScorePanel} aria-label={`總積分 ${totalScore(progress, LEVEL_IDS)}，滿分 ${MAX_TOTAL_SCORE}`}>
       <span>總積分</span><strong data-testid="total-score">{totalScore(progress, LEVEL_IDS)}</strong><small>滿分 {MAX_TOTAL_SCORE} 分</small>
     </div>
     <p>已體驗 {experienced} / {LEVELS.length} · 已過關 {passed} / {LEVELS.length}</p>
-    <div className={s.scoreRules}>每關取最高分，重玩唔會重複累加。<br />{complete ? "可向活動工作人員出示此頁核對積分。" : "仲有關卡未體驗，可以繼續挑戰。"}</div>
-    <details className={s.scoreDetails}><summary>各關積分</summary><ol>{LEVELS.map((item) => <li key={item.id}><span>{item.title}</span><b>{progress[item.id]?.experienced ? `${progress[item.id].bestScore} 分` : "未體驗"}</b></li>)}</ol></details>
     <section><b>由今日開始：</b><span>畀多幾秒，字放大一點，指示清楚一點；先問佢需要乜，而唔係催佢快啲。</span></section>
     <div className={s.finalActions}><button onClick={home}>返回主頁</button><button onClick={restart}>重新體驗</button></div>
   </main>;
@@ -427,7 +425,7 @@ export function MirrorExperience() {
     if (candidate) choose(candidate.id); else setScreen("final");
   };
 
-  if (screen === "home") return <Home progress={progress} ready={ready} storageAvailable={storageAvailable} choose={choose} restart={restart} summary={() => setScreen("final")} />;
+  if (screen === "home") return <Home progress={progress} ready={ready} storageAvailable={storageAvailable} choose={choose} restart={restart} />;
   if (screen === "balance") return <BalanceGame finish={finish} exit={home} />;
   if (screen === "medicine") return <MedicineGame finish={finish} exit={home} />;
   if (screen === "minibus") return <MinibusGame finish={finish} exit={home} />;
