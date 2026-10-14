@@ -12,11 +12,14 @@ export function orientationToGameTilt(gamma: number, beta: number, screenAngle: 
   return gamma * Math.cos(angle) + beta * Math.sin(angle);
 }
 
-// accelerationIncludingGravity measures support acceleration, opposite gravity.
-// Convert it to the same screen direction as orientation before applying gain.
+// WebKit on iOS forwards CoreMotion gravity, whereas Android reports the
+// opposite accelerometer convention. Normalize only this fallback, not gamma.
+// See WebCoreMotionManager.mm: totalAccel = userAcceleration + gravity.
 export function motionToGameTilt(x: number, y: number, screenAngle: number): number {
   const angle = screenAngle * Math.PI / 180;
-  return -x * Math.cos(angle) + y * Math.sin(angle);
+  const ios = typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const projected = x * Math.cos(angle) - y * Math.sin(angle);
+  return ios ? projected : -projected;
 }
 
 export const sensorScreenAngle = (): number => window.screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0;
@@ -46,7 +49,11 @@ export async function probeSensorAccess(signal?: AbortSignal): Promise<SensorAcc
   const automatic = { orientation: !!apis.orientation && !apis.orientation.requestPermission, motion: !!apis.motion && !apis.motion.requestPermission };
   if (hasSensorAccess(automatic)) return automatic;
   return new Promise((resolve) => {
+    const observed: SensorAccess = { orientation: false, motion: false };
+    let finished = false;
     const finish = (access: SensorAccess) => {
+      if (finished) return;
+      finished = true;
       window.clearTimeout(timer);
       window.removeEventListener("deviceorientation", orientation);
       window.removeEventListener("devicemotion", motion);
@@ -55,14 +62,19 @@ export async function probeSensorAccess(signal?: AbortSignal): Promise<SensorAcc
       resolve(access);
     };
     const orientation = (event: DeviceOrientationEvent) => {
-      if (typeof event.gamma === "number" && Number.isFinite(event.gamma) && typeof event.beta === "number" && Number.isFinite(event.beta)) finish({ orientation: true, motion: false });
+      if (typeof event.gamma !== "number" || !Number.isFinite(event.gamma) || typeof event.beta !== "number" || !Number.isFinite(event.beta)) return;
+      observed.orientation = true;
+      finish({ ...observed });
     };
     const motion = (event: DeviceMotionEvent) => {
-      const x = event.accelerationIncludingGravity?.x;
-      if (typeof x === "number" && Number.isFinite(x)) finish({ orientation: false, motion: true });
+      const gravity = event.accelerationIncludingGravity;
+      if (typeof gravity?.x !== "number" || !Number.isFinite(gravity.x) || typeof gravity.y !== "number" || !Number.isFinite(gravity.y)) return;
+      observed.motion = true;
+      // Safari may dispatch motion before orientation in the same update.
+      // Do not lock both games to the fallback just because it arrived first.
     };
     const cancel = () => finish(none("cancelled"));
-    const timer = window.setTimeout(() => finish(none("prompt")), 900);
+    const timer = window.setTimeout(() => finish(hasSensorAccess(observed) ? { ...observed } : none("prompt")), 900);
     window.addEventListener("deviceorientation", orientation);
     window.addEventListener("devicemotion", motion);
     signal?.addEventListener("abort", cancel, { once: true });

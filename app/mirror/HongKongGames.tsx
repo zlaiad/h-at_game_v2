@@ -572,6 +572,7 @@ export function PillGame({ finish, exit }: Props) {
     cupVelocityRef.current = 0;
   }, []);
   const attachSensorListeners = useCallback((allowOrientation: boolean, allowMotion: boolean) => {
+    if (!allowOrientation && !allowMotion) return;
     if (orientationListenerRef.current || motionListenerRef.current) return;
     stopSensors();
     orientationPermissionAttemptedRef.current = true;
@@ -599,7 +600,9 @@ export function PillGame({ finish, exit }: Props) {
       tiltRef.current = Math.abs(filteredTiltRef.current) < 2.4 ? 0 : filteredTiltRef.current;
     };
 
-    if (allowOrientation) {
+    // Passive listeners cannot open permission prompts; a late orientation
+    // reading must be able to replace the motion fallback in either game.
+    {
       const orientationListener = (event: DeviceOrientationEvent) => {
         if (typeof event.gamma !== "number" || typeof event.beta !== "number") return;
         applyReading("orientation", orientationToGameTilt(event.gamma, event.beta, sensorScreenAngle()), 1);
@@ -607,7 +610,7 @@ export function PillGame({ finish, exit }: Props) {
       orientationListenerRef.current = orientationListener;
       window.addEventListener("deviceorientation", orientationListener);
     }
-    if (allowMotion) {
+    {
       const motionListener = (event: DeviceMotionEvent) => {
         const gravity = event.accelerationIncludingGravity;
         if (typeof gravity?.x !== "number" || typeof gravity.y !== "number") return;

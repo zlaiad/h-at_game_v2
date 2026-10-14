@@ -10,6 +10,7 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
   const { orientation: allowOrientation, motion: allowMotion } = access;
   if (!allowOrientation && !allowMotion) { onStatus(access.reason === "denied" ? "denied" : "unavailable"); return noop; }
   onStatus("waiting");
+  const startedAt = performance.now();
   let lastOrientation = -Infinity;
   let lastReading = performance.now();
   let active = false;
@@ -26,6 +27,7 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
     publish(orientationToGameTilt(event.gamma, event.beta, sensorScreenAngle()));
   };
   const move = (event: DeviceMotionEvent) => {
+    if (performance.now() - startedAt < 250) return;
     if (performance.now() - lastOrientation < 1000) return;
     const gravity = event.accelerationIncludingGravity;
     if (typeof gravity?.x !== "number" || typeof gravity.y !== "number") return;
@@ -33,8 +35,10 @@ export async function startBalanceTilt(onReading: (value: number) => void, onSta
     rememberSensorAccess({ orientation: false, motion: true });
     publish(motionToGameTilt(gravity.x, gravity.y, sensorScreenAngle()) * 5.8);
   };
-  if (allowOrientation) window.addEventListener("deviceorientation", orient);
-  if (allowMotion) window.addEventListener("devicemotion", move);
+  // Listening never prompts for permission. Keep listening for orientation
+  // even if only motion was observed during the initial permission probe.
+  window.addEventListener("deviceorientation", orient);
+  window.addEventListener("devicemotion", move);
   const watchdog = window.setInterval(() => {
     if (performance.now() - lastReading > 1800) {
       onReading(0);
