@@ -51,15 +51,12 @@ function Home({ progress, ready, storageAvailable, choose, restart }: { progress
   return <main className={`${s.phone} ${s.home}`}>
     <div className={s.homeFrame}>
       <div className={s.homeBackdrop} />
-      <div className={s.topBar}><span className={s.lifeCount}><i aria-hidden="true" /><strong>× 1</strong></span><b>香港生活體感</b><em>已體驗 {experienced} / 10</em></div>
+      <div className={s.topBar}><span className={s.lifeCount}><i aria-hidden="true" /><strong>× 1</strong></span><b>香港長者生活體驗</b><em data-testid="home-total-score">總積分 <strong>{ready ? totalScore(progress, LEVEL_IDS) : "—"}</strong></em></div>
       <header className={s.brand}>
-        <small>香港長者生活體驗</small>
         <h1>阿婆嘅一日</h1>
       </header>
       <Character className={s.homeCharacter} />
       <section className={s.menu}>
-        <div className={s.menuLabel}>十段香港生活時光</div>
-        <div className={s.totalScoreDisplay}><span>總積分</span><strong>{ready ? totalScore(progress, LEVEL_IDS) : "—"}</strong></div>
         {LEVELS.map((level, index) => <button
           key={level.id}
           data-testid={`mirror-level-${level.id}`}

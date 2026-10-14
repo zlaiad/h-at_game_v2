@@ -20,7 +20,9 @@ async function assertMirrorPage(pathname) {
   const html = await response.text();
   assert.match(html, /<html lang="zh-Hant">/);
   assert.match(html, /<title>阿婆嘅一日 · 體感篇<\/title>/);
-  assert.match(html, /香港生活體感/);
+  assert.match(html, /香港長者生活體驗/);
+  assert.match(html, /data-testid="home-total-score"/);
+  assert.doesNotMatch(html, /十段香港生活時光|香港生活體感|totalScoreDisplay/);
   assert.match(html, /起身企穩/);
   assert.match(html, /總積分/);
   assert.doesNotMatch(html, /查看積分|各關積分/);
