@@ -5,9 +5,21 @@ const requests = new WeakMap<Window, Promise<SensorAccess>>();
 const none = (reason: SensorAccess["reason"]): SensorAccess => ({ orientation: false, motion: false, reason });
 export const hasSensorAccess = (access: SensorAccess) => access.orientation || access.motion;
 
-// Shared game-control direction, corrected from phone playtesting.
-// Apply once after sensor-axis conversion; never to button or drag inputs.
-export const sensorToGameDirection = (value: number): number => -value;
+// Screen-space control: negative moves left, positive moves right.
+// Portrait gamma already has that sign. Do not apply another inversion.
+export function orientationToGameTilt(gamma: number, beta: number, screenAngle: number): number {
+  const angle = screenAngle * Math.PI / 180;
+  return gamma * Math.cos(angle) + beta * Math.sin(angle);
+}
+
+// accelerationIncludingGravity measures support acceleration, opposite gravity.
+// Convert it to the same screen direction as orientation before applying gain.
+export function motionToGameTilt(x: number, y: number, screenAngle: number): number {
+  const angle = screenAngle * Math.PI / 180;
+  return -x * Math.cos(angle) + y * Math.sin(angle);
+}
+
+export const sensorScreenAngle = (): number => window.screen.orientation?.angle ?? (window as Window & { orientation?: number }).orientation ?? 0;
 
 function APIs() {
   return {

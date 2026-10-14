@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import s from "./mirror.module.css";
 import { crossesCupRim } from "./gameLogic";
-import { probeSensorAccess, requestSensorAccess, rememberSensorAccess, hasSensorAccess, sensorToGameDirection } from "./sensorAccess";
+import { probeSensorAccess, requestSensorAccess, rememberSensorAccess, hasSensorAccess, orientationToGameTilt, motionToGameTilt, sensorScreenAngle } from "./sensorAccess";
 
 export type HongKongDebrief = {
   score: number;
@@ -594,25 +594,25 @@ export function PillGame({ finish, exit }: Props) {
         orientationTimeoutRef.current = null;
       }
       if (firstReading) setOrientationStatus("active");
-      const offset = clamp(sensorToGameDirection(rawValue) * gain, -20, 20);
+      const offset = clamp(rawValue * gain, -20, 20);
       filteredTiltRef.current = filteredTiltRef.current * 0.82 + offset * 0.18;
       tiltRef.current = Math.abs(filteredTiltRef.current) < 2.4 ? 0 : filteredTiltRef.current;
     };
 
     if (allowOrientation) {
       const orientationListener = (event: DeviceOrientationEvent) => {
-        if (typeof event.gamma !== "number") return;
-        applyReading("orientation", event.gamma, 1);
+        if (typeof event.gamma !== "number" || typeof event.beta !== "number") return;
+        applyReading("orientation", orientationToGameTilt(event.gamma, event.beta, sensorScreenAngle()), 1);
       };
       orientationListenerRef.current = orientationListener;
       window.addEventListener("deviceorientation", orientationListener);
     }
     if (allowMotion) {
       const motionListener = (event: DeviceMotionEvent) => {
-        const gravityX = event.accelerationIncludingGravity?.x;
-        if (typeof gravityX !== "number") return;
+        const gravity = event.accelerationIncludingGravity;
+        if (typeof gravity?.x !== "number" || typeof gravity.y !== "number") return;
         if (activeSensorRef.current === null && performance.now() - sensorAttachedAtRef.current < 250) return;
-        applyReading("motion", -gravityX, 3.2);
+        applyReading("motion", motionToGameTilt(gravity.x, gravity.y, sensorScreenAngle()), 3.2);
       };
       motionListenerRef.current = motionListener;
       window.addEventListener("devicemotion", motionListener);

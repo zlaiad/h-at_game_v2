@@ -100,9 +100,10 @@ test("keeps the ten Hong Kong scenes and local interactions", async () => {
   assert.doesNotMatch(games, /\.requestPermission\(/);
   assert.match(games, /addEventListener\("deviceorientation", orientationListener\)/);
   assert.match(games, /addEventListener\("devicemotion", motionListener\)/);
-  assert.match(games, /event\.accelerationIncludingGravity\?\.x/);
-  assert.match(games, /const offset = clamp\(sensorToGameDirection\(rawValue\) \* gain, -20, 20\)/);
-  assert.match(games, /applyReading\("motion", -gravityX, 3\.2\)/);
+  assert.match(games, /const offset = clamp\(rawValue \* gain, -20, 20\)/);
+  assert.match(games, /applyReading\("orientation", orientationToGameTilt\(event\.gamma, event\.beta, sensorScreenAngle\(\)\), 1\)/);
+  assert.match(games, /applyReading\("motion", motionToGameTilt\(gravity\.x, gravity\.y, sensorScreenAngle\(\)\), 3\.2\)/);
+  assert.doesNotMatch(games, /sensorToGameDirection/);
   assert.match(games, /Math\.abs\(filteredTiltRef\.current\) < 2\.4/);
   assert.match(games, /setTimeout\(\(\) => \{[\s\S]*setOrientationStatus\("unsupported"\)[\s\S]*2500\)/);
   assert.match(games, /傾斜或拖動藥杯/);
